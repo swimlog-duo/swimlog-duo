@@ -85,7 +85,7 @@ function formatAccountCardName(displayName: string | null | undefined, slot: Acc
 }
 
 export const SettingsPage: React.FC = () => {
-  const { activeSlot, session, slotMetas, switchSlot, signOutSlot } = useAuth();
+  const { activeSlot, session, slotMetas, switchSlot, signOutSlot, updatePassword } = useAuth();
   const isOnline = useOnlineStatus();
   const {
     outbox,
@@ -154,6 +154,41 @@ export const SettingsPage: React.FC = () => {
       setProfileSaveMessage(`表示名を「${savedName}」に更新しました。`);
     } catch (err) {
       setProfileSaveError(err instanceof Error ? err.message : '表示名の更新に失敗しました。');
+    }
+  };
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordSaveMessage, setPasswordSaveMessage] = useState<string | null>(null);
+  const [passwordSaveError, setPasswordSaveError] = useState<string | null>(null);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordSaveMessage(null);
+    setPasswordSaveError(null);
+
+    if (newPassword !== confirmPassword) {
+      setPasswordSaveError('新しいパスワードと確認用パスワードが一致しません。');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordSaveError('新しいパスワードは6文字以上で入力してください。');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      await updatePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordSaveMessage('パスワードを正常に更新しました。');
+    } catch (err) {
+      setPasswordSaveError(err instanceof Error ? err.message : 'パスワードの更新に失敗しました。');
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -333,6 +368,113 @@ export const SettingsPage: React.FC = () => {
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{profileSaveMessage}</span>
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Password Change Section */}
+      {session && (
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+              パスワードの変更（{session.role === 'coach' ? 'コーチ' : '選手'}）
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              現在のアカウントのパスワードを変更します。
+            </p>
+          </div>
+
+          <form onSubmit={handleUpdatePassword} className="space-y-3">
+            <div>
+              <label
+                htmlFor="current-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                現在のパスワード（必須）
+              </label>
+              <input
+                id="current-password"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  if (passwordSaveMessage) setPasswordSaveMessage(null);
+                  if (passwordSaveError) setPasswordSaveError(null);
+                }}
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-slate-700 dark:bg-[#07111e] dark:text-slate-50"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                新しいパスワード（6文字以上）
+              </label>
+              <input
+                id="new-password"
+                type="password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (passwordSaveMessage) setPasswordSaveMessage(null);
+                  if (passwordSaveError) setPasswordSaveError(null);
+                }}
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-slate-700 dark:bg-[#07111e] dark:text-slate-50"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="confirm-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                新しいパスワード（確認用）
+              </label>
+              <input
+                id="confirm-password"
+                type="password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  if (passwordSaveMessage) setPasswordSaveMessage(null);
+                  if (passwordSaveError) setPasswordSaveError(null);
+                }}
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-slate-700 dark:bg-[#07111e] dark:text-slate-50"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={!isOnline || isUpdatingPassword}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
+            >
+              <Save className="h-4 w-4" />
+              <span>{isUpdatingPassword ? '更新中...' : 'パスワードを変更'}</span>
+            </button>
+          </form>
+
+          {!isOnline && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              オフラインのためパスワードの変更はできません。オンライン時に変更してください。
+            </p>
+          )}
+          {passwordSaveError && (
+            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              {passwordSaveError}
+            </p>
+          )}
+          {passwordSaveMessage && (
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{passwordSaveMessage}</span>
             </p>
           )}
         </section>

@@ -7,6 +7,7 @@ import {
   signInSlotAccount,
   signOutSlotAccount,
   syncSlotMetaDisplayName,
+  updateSlotAccountPassword,
   type VerifiedSessionContext,
 } from '../lib/authManager';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -32,6 +33,7 @@ interface AuthContextValue {
     role: UserRole,
     displayName: string
   ) => void;
+  updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   clearAuthError: () => void;
 }
 
@@ -175,6 +177,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
+  const updatePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      setAuthError(null);
+      try {
+        await updateSlotAccountPassword(activeSlot, currentPassword, newPassword);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'パスワードの更新に失敗しました。';
+        setAuthError(message);
+        throw err;
+      }
+    },
+    [activeSlot]
+  );
+
   const contextValue = React.useMemo<AuthContextValue>(
     () => ({
       activeSlot,
@@ -188,6 +204,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signOutSlot,
       refreshSession,
       updateSessionDisplayName,
+      updatePassword,
       clearAuthError,
     }),
     [
@@ -202,6 +219,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signOutSlot,
       refreshSession,
       updateSessionDisplayName,
+      updatePassword,
       clearAuthError,
     ]
   );

@@ -401,3 +401,31 @@ export async function verifyClientOwnership(
   }
   return { ok: true };
 }
+
+export async function updateSlotAccountPassword(
+  slot: AccountSlot,
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  const client = getSupabaseClient(slot);
+  const { data: userData, error: userErr } = await client.auth.getUser();
+  const email = userData?.user?.email;
+  if (userErr || !email) {
+    throw new Error('ユーザー情報の取得に失敗しました。再ログインしてください。');
+  }
+
+  const { error: signInErr } = await client.auth.signInWithPassword({
+    email,
+    password: currentPassword,
+  });
+  if (signInErr) {
+    throw new Error('現在のパスワードが正しくありません。');
+  }
+
+  const { error: updateErr } = await client.auth.updateUser({
+    password: newPassword,
+  });
+  if (updateErr) {
+    throw new Error(updateErr.message || 'パスワードの更新に失敗しました。');
+  }
+}
