@@ -33,7 +33,7 @@ import {
   saveTemplateMeta,
   updateOutboxItem,
 } from '../lib/offlineDb';
-import { getOutboxDependentItems } from '../lib/outboxOverlay';
+import { applyOutboxOverlayToDataset, getOutboxDependentItems } from '../lib/outboxOverlay';
 import { parseSupabaseError, reviseMenuVersionOnServer } from '../lib/supabaseRepository';
 import {
   getSyncExecutionContextId,
@@ -3216,4 +3216,367 @@ describe('offlineDb, error parsing & simulated sync engine', () => {
     expect(await loadIdMap(athUid)).toEqual({ 'temp-1': 'srv-1' });
     expect(await getBackupRestoreSeq(athUid)).toBe(seqBefore);
   });
+
+  it('preserves string/range/symbol HR values (22〜25, ~20, MAX) and null HR through offline overlay and sync', async () => {
+    const coachUid = 'coach-hr-strings';
+    const menuId = 'menu-hr-1';
+    const verId = 'ver-hr-1';
+
+    const hrRows = [
+      {
+        id: 'row-hr-range',
+        block_type: 'SWIM',
+        stroke: 'Fr',
+        intensity: 'EN2',
+        distance_m: 100,
+        reps: 4,
+        sets: 1,
+        circle: '1:30',
+        hr: '22〜25',
+        instruction: '',
+        free_text: '',
+        is_group_header: false,
+        parent_row_id: null,
+      },
+      {
+        id: 'row-hr-tilde',
+        block_type: 'SWIM',
+        stroke: 'Ba',
+        intensity: 'EN1',
+        distance_m: 50,
+        reps: 4,
+        sets: 1,
+        circle: '0:45',
+        hr: '~20',
+        instruction: '',
+        free_text: '',
+        is_group_header: false,
+        parent_row_id: null,
+      },
+      {
+        id: 'row-hr-max',
+        block_type: 'SWIM',
+        stroke: 'Fr',
+        intensity: 'MAX',
+        distance_m: 25,
+        reps: 4,
+        sets: 1,
+        circle: '1:00',
+        hr: 'MAX',
+        instruction: '',
+        free_text: '',
+        is_group_header: false,
+        parent_row_id: null,
+      },
+      {
+        id: 'row-hr-empty',
+        block_type: 'DOWN',
+        stroke: 'Choice',
+        intensity: 'A1',
+        distance_m: 100,
+        reps: 1,
+        sets: 1,
+        circle: '',
+        hr: null,
+        instruction: '',
+        free_text: '',
+        is_group_header: false,
+        parent_row_id: null,
+      },
+    ];
+
+    await enqueueOutboxBatch([
+      {
+        item: makeOutbox({
+          queue_id: 'q_hr_menu',
+          owner_user_id: coachUid,
+          owner_role: 'coach',
+          table_name: 'menus',
+          client_temp_id: menuId,
+          operation: 'insert',
+          payload: { is_shared: false, is_archived: false },
+          created_at: '2026-11-28T00:00:00.000Z',
+        }),
+        mode: 'coalesce',
+      },
+      {
+        item: makeOutbox({
+          queue_id: 'q_hr_ver',
+          owner_user_id: coachUid,
+          owner_role: 'coach',
+          table_name: 'menu_versions',
+          client_temp_id: verId,
+          operation: 'insert',
+          payload: {
+            menu_id: menuId,
+            version_no: 1,
+            title: 'HR String Menu',
+            content: { rows: hrRows },
+          },
+          created_at: '2026-11-28T00:00:01.000Z',
+        }),
+        mode: 'coalesce',
+      },
+    ]);
+
+    const offlineMerged = applyOutboxOverlayToDataset(
+      createEmptyDataset(),
+      await listOutboxForOwner(coachUid)
+    );
+    expect(offlineMerged.menu_versions[0]?.content.rows.map((r) => r.hr)).toEqual([
+      '22〜25',
+      '~20',
+      'MAX',
+      null,
+    ]);
+
+    const storedMenus: Record<string, unknown>[] = [];
+    const storedVersions: Record<string, unknown>[] = [];
+
+    const fakeClient = {
+      from: (table: string) => ({
+        insert: (body: Record<string, unknown>) => ({
+          select: () => ({
+            single: async () => {
+              const row = {
+                ...body,
+                created_by: coachUid,
+                created_at: '2026-11-28T00:00:02.000Z',
+                updated_by: null,
+                updated_at: '2026-11-28T00:00:02.000Z',
+              };
+              if (table === 'menus') storedMenus.push(row);
+              if (table === 'menu_versions') storedVersions.push(row);
+              return { data: row, error: null };
+            },
+          }),
+        }),
+        select: () => {
+          const rowsForTable =
+            table === 'menus'
+              ? storedMenus
+              : table === 'menu_versions'
+              ? storedVersions
+              : [];
+          return Object.assign(Promise.resolve({ data: rowsForTable, error: null }), {
+            order: async () => ({ data: rowsForTable, error: null }),
+          });
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const res = await runSyncForAccount({
+      client: fakeClient,
+      slot: 'coach',
+      userId: coachUid,
+      role: 'coach',
+      isOnline: true,
+      skipOwnershipCheck: true,
+    });
+
+    expect(res.syncedCount).toBe(2);
+    expect(res.errorCount).toBe(0);
+    const syncedCache = await loadCachedDataset(coachUid);
+    expect(syncedCache.menu_versions[0]?.content.rows.map((r) => r.hr)).toEqual([
+      '22〜25',
+      '~20',
+      'MAX',
+      null,
+    ]);
+  });
+
+  it('preserves Phase 2 structured multi-set splits, per-set ratings/memos, and explicit null time_ms across overlay, sync, and backup export/import', async () => {
+    const athUid = 'ath-phase2-multiset';
+    const dayId = 'day-phase2-1';
+    const entryId = 'entry-phase2-1';
+    const setId = 'set-phase2-1';
+
+    const structuredSplits = [
+      {
+        set: 1,
+        rep: 1,
+        time_ms: 15800,
+        actual_dist_m: 25,
+        set_rating: 5,
+        set_impression: '1セット目好調',
+      },
+      {
+        set: 1,
+        rep: 2,
+        time_ms: null, // conducted-unmeasured
+        actual_dist_m: 25,
+      },
+      {
+        set: 3,
+        rep: 1,
+        time_ms: 33200,
+        actual_dist_m: 50,
+        set_rating: 3,
+        set_impression: '3セット目粘った',
+      },
+    ];
+
+    const outboxBatch = [
+      {
+        item: makeOutbox({
+          queue_id: 'q_p2_day',
+          owner_user_id: athUid,
+          owner_role: 'athlete',
+          table_name: 'practice_days',
+          client_temp_id: dayId,
+          operation: 'insert',
+          payload: { practice_date: '2026-11-29', note: 'Phase2 テスト日' },
+          created_at: '2026-11-29T00:00:00.000Z',
+        }),
+        mode: 'coalesce' as const,
+      },
+      {
+        item: makeOutbox({
+          queue_id: 'q_p2_entry',
+          owner_user_id: athUid,
+          owner_role: 'athlete',
+          table_name: 'practice_entries',
+          client_temp_id: entryId,
+          operation: 'insert',
+          payload: {
+            day_id: dayId,
+            menu_version_id: 'ver-shared-1',
+            sort_order: 1,
+            total_time_ms: 1800000,
+            rating: 4,
+            impression: '全体メモ',
+          },
+          created_at: '2026-11-29T00:00:01.000Z',
+        }),
+        mode: 'coalesce' as const,
+      },
+      {
+        item: makeOutbox({
+          queue_id: 'q_p2_set',
+          owner_user_id: athUid,
+          owner_role: 'athlete',
+          table_name: 'set_results',
+          client_temp_id: setId,
+          operation: 'insert',
+          payload: {
+            entry_id: entryId,
+            row_id: 'row-1',
+            time_ms: null, // explicitly omitted representative time — must stay null!
+            splits: structuredSplits,
+            rating: 5,
+            impression: '1セット目好調',
+          },
+          created_at: '2026-11-29T00:00:02.000Z',
+        }),
+        mode: 'coalesce' as const,
+      },
+    ];
+
+    await enqueueOutboxBatch(outboxBatch);
+
+    // 1. Offline overlay + verifyPersistedInsertMatches check
+    const queued = await listOutboxForOwner(athUid);
+    const offlineDataset = applyOutboxOverlayToDataset(createEmptyDataset(), queued);
+    const offlineSet = offlineDataset.set_results.find((s) => s.id === setId);
+    expect(offlineSet?.time_ms).toBeNull();
+    expect(offlineSet?.splits).toEqual(structuredSplits);
+    expect(
+      verifyPersistedInsertMatches(
+        queued[2],
+        {
+          id: setId,
+          created_by: athUid,
+          entry_id: entryId,
+          row_id: 'row-1',
+          time_ms: null,
+          splits: structuredSplits,
+          rating: 5,
+          impression: '1セット目好調',
+          is_deleted: false,
+        },
+        athUid,
+        queued[2].payload
+      )
+    ).toBe(true);
+
+    // 2. Backup export/import before sync preserves structured splits & null time_ms
+    const backup = await exportBackupBundle(athUid, 'athlete');
+    const restoreUser = 'ath-phase2-restore';
+    const restoredBundle = {
+      ...backup,
+      owner_user_id: restoreUser,
+      outbox: backup.outbox.map((item) => ({
+        ...item,
+        queue_id: `${item.queue_id}_restore`,
+        owner_user_id: restoreUser,
+      })),
+    };
+    const restoreRes = await importBackupBundle(restoredBundle, restoreUser, 'athlete');
+    expect(restoreRes.importedOutboxCount).toBe(3);
+    const restoredOutbox = await listOutboxForOwner(restoreUser);
+    const restoredOverlay = applyOutboxOverlayToDataset(createEmptyDataset(), restoredOutbox);
+    expect(restoredOverlay.set_results[0]?.time_ms).toBeNull();
+    expect(restoredOverlay.set_results[0]?.splits).toEqual(structuredSplits);
+
+    // 3. Sync engine sends exact structured splits and keeps time_ms === null
+    const storedDays: Record<string, unknown>[] = [];
+    const storedEntries: Record<string, unknown>[] = [];
+    const storedSets: Record<string, unknown>[] = [];
+    const fakeClient = {
+      from: (table: string) => ({
+        insert: (body: Record<string, unknown>) => ({
+          select: () => ({
+            single: async () => {
+              const row = {
+                ...body,
+                ...(table === 'practice_days' ? { athlete_id: athUid } : {}),
+                is_deleted: false,
+                revision: 1,
+                expected_revision: null,
+                created_by: athUid,
+                created_at: '2026-11-29T00:00:05.000Z',
+                updated_by: null,
+                updated_at: '2026-11-29T00:00:05.000Z',
+              };
+              if (table === 'practice_days') storedDays.push(row);
+              if (table === 'practice_entries') storedEntries.push(row);
+              if (table === 'set_results') storedSets.push(row);
+              return { data: row, error: null };
+            },
+          }),
+        }),
+        select: () => {
+          const rowsForTable =
+            table === 'practice_days'
+              ? storedDays
+              : table === 'practice_entries'
+              ? storedEntries
+              : table === 'set_results'
+              ? storedSets
+              : [];
+          return Object.assign(Promise.resolve({ data: rowsForTable, error: null }), {
+            order: async () => ({ data: rowsForTable, error: null }),
+          });
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const res = await runSyncForAccount({
+      client: fakeClient,
+      slot: 'athlete',
+      userId: athUid,
+      role: 'athlete',
+      isOnline: true,
+      skipOwnershipCheck: true,
+    });
+    expect(res.syncedCount).toBe(3);
+    expect(res.errorCount).toBe(0);
+    expect(storedSets[0]?.time_ms).toBeNull();
+    expect(storedSets[0]?.splits).toEqual(structuredSplits);
+
+    const syncedCache = await loadCachedDataset(athUid);
+    expect(syncedCache.set_results[0]?.time_ms).toBeNull();
+    expect(syncedCache.set_results[0]?.splits).toEqual(structuredSplits);
+  });
 });
+

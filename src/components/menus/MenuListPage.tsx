@@ -7,7 +7,9 @@ import { getRecordSyncState } from '../../lib/outboxOverlay';
 import type { MenuDerivedStatus } from '../../types/domain';
 import {
   calculateMenuMetrics,
+  computeMenuCircleInterval,
   deriveMenuStatus,
+  formatCircleDurationLabel,
   formatDistanceM,
   formatMenuStatusLabel,
 } from '../../utils/swimCalculations';
@@ -91,7 +93,7 @@ export const MenuListPage: React.FC = () => {
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {isCoach
-              ? 'メニューの作成・改訂・共有切替ができます'
+              ? 'メニューの作成・編集・共有切替ができます'
               : 'コーチから共有された練習メニューを確認し、記録できます'}
           </p>
         </div>
@@ -155,6 +157,7 @@ export const MenuListPage: React.FC = () => {
             const ver = latestVersionByMenu.get(menu.id);
             const rows = ver?.content?.rows ?? [];
             const metrics = calculateMenuMetrics(rows);
+            const circleInterval = computeMenuCircleInterval(rows);
             const status = deriveMenuStatus(menu, dataset.menu_status_history);
             const isTemplate = templateIdSet.has(menu.id);
             const syncStatus = getRecordSyncState(
@@ -199,6 +202,14 @@ export const MenuListPage: React.FC = () => {
                     <span>{formatDistanceM(metrics.totalDistanceM)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{rows.length}行</span>
+                    {circleInterval.totalIntervalMs != null && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          サークル基準 {formatCircleDurationLabel(circleInterval.totalIntervalMs)}
+                        </span>
+                      </>
+                    )}
                     {syncStatus.state !== 'synced' && (
                       <SyncStatusBadge state={syncStatus.state} compact className="font-sans" />
                     )}

@@ -231,7 +231,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await assertCleanRuntime(consoleErrors, pageErrors, context);
   });
 
-  test('2. コーチ：メニュー作成・詳細/印刷・改訂(v2)・共有切替・テンプレート・検索', async ({
+  test('2. コーチ：メニュー作成・詳細/印刷・編集(v2)・共有切替・テンプレート・検索', async ({
     browser,
   }) => {
     const mock = new MockSupabaseServer({
@@ -259,20 +259,22 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     await page.getByRole('button', { name: 'メニューを保存' }).click();
     await expect(page.getByRole('heading', { name: '2026-11-25 スプリント強化メニュー' })).toBeVisible();
+    await expect(page.getByText('共有状態の変更履歴')).toHaveCount(0);
     await auditScreen(page, '07_CoachMenuDetail_Mobile', '07-coach-menu-detail-mobile.png');
 
-    // Revise menu -> v2
-    await page.getByRole('link', { name: '改訂（新版作成）' }).click();
-    await expect(page.getByRole('heading', { name: 'メニュー改訂（新バージョン作成）' })).toBeVisible();
+    // Edit menu -> v2 (using natural edit wording)
+    await page.getByRole('link', { name: '編集' }).click();
+    await expect(page.getByRole('heading', { name: '練習メニューを編集' })).toBeVisible();
     await page.locator('#menu-title').fill('2026-11-25 スプリント強化メニュー v2');
-    await page.getByRole('button', { name: '新バージョンを保存' }).click();
+    await page.getByRole('button', { name: '変更を保存' }).click();
     await expect(page.getByText('第2版')).toBeVisible();
 
-    // Toggle share -> unshare -> share
+    // Toggle share -> unshare -> share (status history stays hidden in UI)
     await page.getByRole('button', { name: '非共有にする' }).click();
     await expect(page.getByRole('button', { name: '共有中にする' })).toBeVisible();
     await page.getByRole('button', { name: '共有中にする' }).click();
     await expect(page.getByRole('button', { name: '非共有にする' })).toBeVisible();
+    await expect(page.getByText('共有状態の変更履歴')).toHaveCount(0);
 
     // Search filter
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
@@ -303,6 +305,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByRole('heading', { name: '練習日の登録' })).toBeVisible();
 
     // Invalid time format check
+    await page.locator('label[for$="-toggle"]').first().click();
     const firstSetTimeInput = page.locator('input[placeholder="31.45"]').first();
     await firstSetTimeInput.fill('invalid-time');
     await page.getByRole('button', { name: '練習記録を保存する' }).click();
@@ -310,7 +313,8 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     // Valid input & submit
     await firstSetTimeInput.fill('31.45');
-    await page.locator('input[placeholder="31.2, 31.5, 31.8"]').first().fill('31.2, 31.5');
+    await page.locator('input[id$="-set-1-rep-1"]').first().fill('31.2');
+    await page.locator('input[id$="-set-1-rep-2"]').first().fill('31.5');
     await page.locator('input[placeholder="45:00"]').fill('42:00');
     await page.locator('textarea').first().fill('キックのテンポを意識できた');
     await auditScreen(page, '09_AthleteLogNew_Mobile', '09-athlete-log-new-mobile.png');
@@ -366,6 +370,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await page.getByRole('link', { name: '練習を記録する' }).click();
     await expect(page.getByRole('heading', { name: '練習日の登録' })).toBeVisible();
 
+    await page.locator('label[for$="-toggle"]').first().click();
     await page.locator('input[placeholder="31.45"]').first().fill('31.45');
     await page.locator('input[placeholder="45:00"]').fill('42:00');
     await page.locator('textarea').first().fill('下書き復元テストメモ');
@@ -693,11 +698,11 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await page.getByRole('button', { name: 'メニューを保存' }).click();
     await expect(page.getByRole('heading', { name: '連携テスト用 スプリント強化' })).toBeVisible();
 
-    // 改訂・編集（v2作成）
-    await page.getByRole('link', { name: '改訂（新版作成）' }).click();
-    await expect(page.getByRole('heading', { name: 'メニュー改訂（新バージョン作成）' })).toBeVisible();
+    // 編集（v2作成）
+    await page.getByRole('link', { name: '編集' }).click();
+    await expect(page.getByRole('heading', { name: '練習メニューを編集' })).toBeVisible();
     await page.locator('#menu-title').fill('連携テスト用 スプリント強化 v2');
-    await page.getByRole('button', { name: '新バージョンを保存' }).click();
+    await page.getByRole('button', { name: '変更を保存' }).click();
     await expect(page.getByText('第2版')).toBeVisible();
 
     // 3. メニューの共有
@@ -724,6 +729,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
       .click();
     await expect(page.getByRole('heading', { name: '練習日の登録' })).toBeVisible();
 
+    await page.locator('label[for$="-toggle"]').first().click();
     const firstSetInput = page.locator('input[placeholder="31.45"]').first();
     if (await firstSetInput.isVisible({ timeout: 2000 }).catch(() => false)) {
       await firstSetInput.fill('30.20');
@@ -792,8 +798,9 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     await page.locator('#menu-title').fill('2026-11-26 権限復旧テストメニュー');
 
-    // Use preset select for distance -> 200m, and direct numeric input for reps -> 6
-    await page.getByLabel('距離 (m)の候補を選択').first().selectOption('200');
+    // Use unified combobox preset for distance -> 200m, and direct numeric input for reps -> 6
+    await page.getByRole('button', { name: '距離 (m)の候補を選択' }).first().click();
+    await page.getByRole('option', { name: '200m' }).click();
     const repsInput = page.locator('input[id$="-reps"]').first();
     await repsInput.fill('6');
     await repsInput.blur();
@@ -877,6 +884,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByText('選手ダッシュボード · 田中 太郎')).toBeVisible();
 
     await page.getByRole('link', { name: '練習を記録する' }).click();
+    await page.locator('label[for$="-toggle"]').first().click();
     await page.locator('input[placeholder="31.45"]').first().fill('29.80');
     await page.locator('input[placeholder="45:00"]').fill('40:00');
     await page.locator('textarea').first().fill('初回記録');
@@ -1113,4 +1121,630 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     await assertCleanRuntime(consoleErrors, pageErrors, context);
   });
+
+  test('14. Phase 1 メニュー改善統合検証（一体型入力・サークル整形・文字列HR・削除確認・予定時間・過去版記録保護）', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await expect(page.getByText('コーチダッシュボード · 佐藤 コーチ')).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page.getByRole('link', { name: '新規作成' }).click();
+    await expect(page.getByRole('heading', { name: '新しい練習メニューを作成' })).toBeVisible();
+
+    // Verify unified single-input combobox (no separate <select> for distance/reps/sets)
+    await expect(page.locator('select[aria-label*="距離"]')).toHaveCount(0);
+    await expect(page.locator('select[aria-label*="回数"]')).toHaveCount(0);
+    await expect(page.locator('select[aria-label*="セット数"]')).toHaveCount(0);
+
+    await page.locator('#menu-title').fill('Phase1 統合確認メニュー');
+
+    // Row 1: preset option selection -> 150m, then direct numeric input -> 120m (not multiple of 25)
+    await page.getByRole('button', { name: '距離 (m)の候補を選択' }).first().click();
+    await page.getByRole('option', { name: '150m' }).click();
+    await expect(page.locator('input[id$="-distance"]').first()).toHaveValue('150');
+
+    const row1Distance = page.locator('input[id$="-distance"]').first();
+    await row1Distance.fill('120');
+    await row1Distance.blur();
+    await expect(row1Distance).toHaveValue('120');
+
+    // Circle auto-formatting: 800 -> 8:00, 130 -> 1:30, 90 -> 1:30, colon 1:45 preserved
+    const row1Circle = page.locator('input[id$="-circle"]').first();
+    await row1Circle.fill('800');
+    await row1Circle.blur();
+    await expect(row1Circle).toHaveValue('8:00');
+
+    await row1Circle.fill('90');
+    await row1Circle.blur();
+    await expect(row1Circle).toHaveValue('1:30');
+
+    await row1Circle.fill('1:45');
+    await row1Circle.blur();
+    await expect(row1Circle).toHaveValue('1:45');
+
+    // Uncalculable circle duration check (clear circle -> no fallback number displayed)
+    await row1Circle.fill('');
+    await row1Circle.blur();
+    await expect(page.getByText('算出できません（サークル未設定）')).toBeVisible();
+    await expect(page.getByText('根拠のない推定時間は表示しません')).toBeVisible();
+
+    // Set Row 1 circle = 130 -> 1:30 (4t * 1s = 6:00), HR = '22〜25'
+    await row1Circle.fill('130');
+    await row1Circle.blur();
+    await expect(row1Circle).toHaveValue('1:30');
+    const row1Hr = page.locator('input[id$="-hr"]').first();
+    await row1Hr.fill('22〜25');
+    await row1Hr.blur();
+    await expect(row1Hr).toHaveValue('22〜25');
+    await page.locator('input[id$="-instruction"]').first().fill('第1行残す');
+
+    // Add Row 2 for deletion cancel & confirm test + HR '~20'
+    await page.getByRole('button', { name: 'メニュー行を追加' }).click();
+    const row2Hr = page.locator('input[id$="-hr"]').nth(1);
+    await row2Hr.fill('~20');
+    await page.locator('input[id$="-instruction"]').nth(1).fill('削除テスト行');
+
+    // Add Row 3 with HR 'MAX' and circle 800 -> 8:00
+    await page.getByRole('button', { name: 'メニュー行を追加' }).click();
+    const row3Dist = page.locator('input[id$="-distance"]').nth(2);
+    await row3Dist.fill('400');
+    const row3Reps = page.locator('input[id$="-reps"]').nth(2);
+    await row3Reps.fill('1');
+    const row3Circle = page.locator('input[id$="-circle"]').nth(2);
+    await row3Circle.fill('800');
+    await row3Circle.blur();
+    await expect(row3Circle).toHaveValue('8:00');
+    await page.locator('input[id$="-hr"]').nth(2).fill('MAX');
+    await page.locator('input[id$="-instruction"]').nth(2).fill('第3行MAX');
+
+    // Click delete on Row 2 -> Cancel must preserve ALL edits and order
+    await page.getByRole('button', { name: '行を削除' }).nth(1).click();
+    const deleteDialog = page.getByRole('dialog', { name: 'メニュー行を削除しますか？' });
+    await expect(deleteDialog).toBeVisible();
+    await deleteDialog.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(deleteDialog).toBeHidden();
+    await expect(page.locator('input[id$="-instruction"]').nth(1)).toHaveValue('削除テスト行');
+    await expect(page.locator('input[id$="-hr"]').nth(1)).toHaveValue('~20');
+    await expect(page.locator('input[id$="-hr"]').nth(2)).toHaveValue('MAX');
+
+    // Delete Row 2 for real
+    await page.getByRole('button', { name: '行を削除' }).nth(1).click();
+    await page.getByRole('dialog', { name: 'メニュー行を削除しますか？' }).getByRole('button', { name: '削除する' }).click();
+    await expect(page.locator('input[id$="-instruction"]')).toHaveCount(2);
+    await expect(page.locator('input[id$="-instruction"]').nth(1)).toHaveValue('第3行MAX');
+
+    // Verify circle-based duration summary & disclaimer on editor:
+    // Row 1: 4 * 1 * 1:30 = 6:00, Row 2: 1 * 1 * 8:00 = 8:00 -> 14分00秒
+    await expect(page.getByText('サークル基準の予定時間')).toBeVisible();
+    await expect(page.getByText('14分00秒')).toBeVisible();
+    await expect(page.getByText(/実際の泳速や休憩時間の実数値ではありません/)).toBeVisible();
+
+    // Save v1 & reload -> confirm HR strings, circle time, no legacy wording, no status history UI
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByRole('heading', { name: 'Phase1 統合確認メニュー' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/HR 22〜25/).first()).toBeVisible();
+    await expect(page.getByText(/HR MAX/).first()).toBeVisible();
+    await expect(page.getByText('14分00秒')).toBeVisible();
+    await expect(page.getByText(/実際の泳速や休憩時間の実数値ではありません/)).toBeVisible();
+    await expect(page.getByText('共有状態の変更履歴')).toHaveCount(0);
+    await expect(page.getByText('改訂（新版作成）')).toHaveCount(0);
+
+    // Verify share toggle still works & switch to athlete to record against v1
+    await page.getByRole('button', { name: '非共有にする' }).click();
+    await expect(page.getByRole('button', { name: '共有中にする' })).toBeVisible();
+    await page.getByRole('button', { name: '共有中にする' }).click();
+    await expect(page.getByRole('button', { name: '非共有にする' })).toBeVisible();
+
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page
+      .locator('div')
+      .filter({ hasText: 'Phase1 統合確認メニュー' })
+      .getByRole('link', { name: 'このメニューで記録' })
+      .first()
+      .click();
+    await page.locator('label[for$="-toggle"]').first().click();
+    await page.locator('input[placeholder="31.45"]').first().fill('32.10');
+    await page.locator('textarea').first().fill('v1メニューでの実施記録');
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+    await expect(page.getByText('120m×4×1').first()).toBeVisible();
+
+    // Switch back to Coach -> edit menu to v2 (changing title and distance to 200m)
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await expect(page.locator('header button').filter({ hasText: '佐藤 コーチ' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page.getByRole('link', { name: 'Phase1 統合確認メニュー' }).first().click();
+    await page.getByRole('link', { name: '編集' }).click();
+    await expect(page.getByRole('heading', { name: '練習メニューを編集' })).toBeVisible();
+    await page.locator('#menu-title').fill('Phase1 統合確認メニュー v2');
+    await page.locator('input[id$="-distance"]').first().fill('200');
+    await page.locator('input[id$="-hr"]').first().fill('~20');
+    await page.getByRole('button', { name: '変更を保存' }).click();
+    await expect(page.getByText('第2版')).toBeVisible();
+    await expect(page.getByText(/HR ~20/).first()).toBeVisible();
+
+    // Switch to Athlete -> sync -> menu list shows v2, BUT historical practice log STILL preserves v1!
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await expect(page.locator('header button').filter({ hasText: '田中 太郎' })).toBeVisible();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await expect(page.getByText('Phase1 統合確認メニュー v2')).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('練習記録').click();
+    await page.locator('main a[href^="#/logs/day/"]').first().click();
+    await expect(page.getByText('Phase1 統合確認メニュー').first()).toBeVisible();
+    await expect(page.getByText('120m×4×1').first()).toBeVisible();
+    await expect(page.getByText('Phase1 統合確認メニュー v2')).toHaveCount(0);
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
+
+  test('15. Phase 2 練習記録改善統合検証（複数セット別評価メモ・未測定vs未実施・代表タイムnull・チェック状態分離・統合編集・オフライン競合）', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // 1. コーチが 25m × 4本 × 3セット の共有メニューを作成
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await expect(page.getByText('コーチダッシュボード · 佐藤 コーチ')).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page.getByRole('link', { name: '新規作成' }).click();
+    await page.locator('#menu-title').fill('Phase2 複数セット検証メニュー');
+    await page.locator('input[id$="-distance"]').first().fill('25');
+    await page.locator('input[id$="-reps"]').first().fill('4');
+    await page.locator('input[id$="-sets"]').first().fill('3');
+    await page.getByLabel('保存後に選手へ共有する').check();
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByRole('heading', { name: 'Phase2 複数セット検証メニュー' })).toBeVisible();
+
+    // 2. 選手が記録作成画面へ遷移し、単一日付UIと未チェック初期状態を確認
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page
+      .locator('div')
+      .filter({ hasText: 'Phase2 複数セット検証メニュー' })
+      .getByRole('link', { name: 'このメニューで記録' })
+      .first()
+      .click();
+
+    await expect(page.locator('#log-practice-date')).toBeVisible();
+    await expect(page.locator('#log-day-select')).toHaveCount(0);
+
+    // 初期状態は折りたたみ（未チェック）
+    const rowToggle = page.locator('label[for$="-toggle"]').first();
+    const rowCheckbox = page.locator('input[id$="-toggle"]').first();
+    await expect(rowCheckbox).not.toBeChecked();
+
+    // チェックONで入力欄を表示
+    await rowToggle.click();
+    await expect(rowCheckbox).toBeChecked();
+
+    // Set 1: #1 15.80, #2 未測定(空欄), #3 16.10, #4 15.95, 評価5, メモ
+    await page.locator('input[id$="-set-1-rep-1"]').first().fill('15.80');
+    await page.locator('input[id$="-set-1-rep-3"]').first().fill('16.10');
+    await page.locator('input[id$="-set-1-rep-4"]').first().fill('15.95');
+    await page.locator('select[id$="-set-1-rating"]').first().selectOption('5');
+    await page.locator('input[id$="-set-1-memo"]').first().fill('1セット目集中できた');
+
+    // Set 2: 未実施にする（splits要素を作らない）
+    await page.locator('input[id$="-set-2-conducted"]').first().uncheck();
+
+    // Set 3: 当日調整 50m × 2本（タイム未測定）、評価3、メモ
+    await page.locator('input[id$="-set-3-dist"]').first().fill('50');
+    await page.locator('input[id$="-set-3-reps"]').first().fill('2');
+    await page.locator('select[id$="-set-3-rating"]').first().selectOption('3');
+    await page.locator('input[id$="-set-3-memo"]').first().fill('3セット目は50m×2に変更');
+
+    // 代表タイムは未入力（null維持・自動計算禁止）
+    await expect(page.locator('input[placeholder="31.45"]').first()).toHaveValue('');
+    await page.locator('#log-practice-date').fill('2026-11-28');
+    await page.locator('#log-day-note').fill('Phase2 初回練習');
+    await page.locator('#log-entry-impression').fill('セット別の手応えを記録');
+
+    // チェックOFFにしても入力値が消えず折りたたみ表示になることを確認
+    await rowToggle.click();
+    await expect(rowCheckbox).not.toBeChecked();
+    await expect(page.getByText(/入力済み（折りたたみ中 · 当日実施 200m \/ 2セット · 6本）/)).toBeVisible();
+
+    // 下書き保存を待ってリロード -> チェック状態(OFF)と入力値が独立して復元される
+    await page.waitForTimeout(450);
+    await page.reload();
+    await expect(page.locator('input[id$="-toggle"]').first()).not.toBeChecked({ timeout: 5000 });
+    await expect(page.getByText(/入力済み（折りたたみ中 · 当日実施 200m \/ 2セット · 6本）/)).toBeVisible({
+      timeout: 5000,
+    });
+
+    // 折りたたんだまま保存しても入力済みデータは保持されて保存される
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+
+    // 詳細表示（選手視点）: Set 1・Set 2(未実施)・Set 3・未測定・実施合計200m・代表タイム非捏造
+    await expect(page.getByText('実施合計 200m').first()).toBeVisible();
+    await expect(page.getByText('Set 1: 25m×4本').first()).toBeVisible();
+    await expect(page.getByText('評価 5/5').first()).toBeVisible();
+    await expect(page.getByText('メモ: 1セット目集中できた')).toBeVisible();
+    await expect(page.getByText(/#1 15\.80 \/ #2 未測定 \/ #3 16\.10 \/ #4 15\.95/)).toBeVisible();
+    await expect(page.getByText('Set 2: 未実施')).toBeVisible();
+    await expect(page.getByText('Set 3: 50m×2本').first()).toBeVisible();
+    await expect(page.getByText('メモ: 3セット目は50m×2に変更')).toBeVisible();
+    await expect(page.getByText('代表タイム:')).toHaveCount(0);
+
+    // Mock DB検証: time_ms === null、Set2なし、set_rating/set_impressionは各セット1本目のみ、コーチ原本不変
+    await page.waitForTimeout(300);
+    const savedSet = mock.state.set_results[0];
+    expect(savedSet).toBeTruthy();
+    expect(savedSet.time_ms).toBeNull();
+    expect(savedSet.splits.some((sp) => sp.set === 2)).toBe(false);
+    const s1 = savedSet.splits.filter((sp) => sp.set === 1);
+    expect(s1).toHaveLength(4);
+    expect(s1[1].time_ms).toBeNull();
+    expect(s1[0].set_rating).toBe(5);
+    expect(s1[0].set_impression).toBe('1セット目集中できた');
+    expect(s1[1].set_rating).toBeUndefined();
+    expect(s1[1].set_impression).toBeUndefined();
+    const s3 = savedSet.splits.filter((sp) => sp.set === 3);
+    expect(s3).toHaveLength(2);
+    expect(s3[0].actual_dist_m).toBe(50);
+    expect(s3[0].set_rating).toBe(3);
+    expect(s3[0].set_impression).toBe('3セット目は50m×2に変更');
+
+    const phase2Ver = mock.state.menu_versions.find(
+      (v) => v.title === 'Phase2 複数セット検証メニュー'
+    );
+    expect(phase2Ver?.content.rows[0].distance_m).toBe(25);
+    expect(phase2Ver?.content.rows[0].reps).toBe(4);
+    expect(phase2Ver?.content.rows[0].sets).toBe(3);
+
+    // 分析画面で代表タイムnullを自動補完せず安全にスキップすることを確認
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('分析').click();
+    await expect(page.getByText('Fr のタイム記録がまだありません。')).toBeVisible();
+
+    // 同じ日の記録詳細へ戻り、?dayId= で追加記録作成時に日付・日次メモが引き継がれることを確認
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('練習記録').click();
+    await page.locator('main a[href^="#/logs/day/"]').first().click();
+    await page.getByRole('link', { name: 'この日にメニュー追加' }).click();
+    await expect(page.locator('#log-practice-date')).toHaveValue('2026-11-28');
+    await expect(page.locator('#log-day-note')).toHaveValue('Phase2 初回練習');
+    await page.goBack();
+
+    // 統合編集画面（全セット一括編集）で Set 1 の評価・メモだけを更新し、Set 3 が維持されることを確認
+    await page.getByRole('link', { name: '記録を編集' }).click();
+    await expect(page.getByRole('heading', { name: '練習記録の編集' })).toBeVisible();
+    await expect(page.locator('input[id$="-toggle"]').first()).toBeChecked();
+    await expect(page.locator('input[id$="-set-1-memo"]').first()).toHaveValue('1セット目集中できた');
+    await expect(page.locator('input[id$="-set-3-memo"]').first()).toHaveValue('3セット目は50m×2に変更');
+    await page.locator('select[id$="-set-1-rating"]').first().selectOption('4');
+    await page.locator('input[id$="-set-1-memo"]').first().fill('1セット目修正済み');
+    await page.getByRole('button', { name: '変更を保存する' }).click();
+
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+    await expect(page.getByText('メモ: 1セット目修正済み', { exact: true })).toBeVisible();
+    await expect(page.getByText('メモ: 3セット目は50m×2に変更', { exact: true })).toBeVisible();
+    await expect(page.getByText('評価 4/5').first()).toBeVisible();
+    await expect(page.getByText('評価 3/5').first()).toBeVisible();
+
+    // コーチ視点でも同様にセット別タイム・評価・メモを確認し、選手に戻ってオフライン競合もマルチセットを壊さず解決
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await expect(page.locator('header button').filter({ hasText: '佐藤 コーチ' })).toBeVisible();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('練習記録').click();
+    await page.locator('main a[href^="#/logs/day/"]').first().click();
+    await expect(page.getByText('メモ: 1セット目修正済み', { exact: true })).toBeVisible();
+    await expect(page.getByText('メモ: 3セット目は50m×2に変更', { exact: true })).toBeVisible();
+
+    // 選手アカウントへ戻す
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await expect(page.locator('header button').filter({ hasText: '田中 太郎' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('練習記録').click();
+    await page.locator('main a[href^="#/logs/day/"]').first().click();
+
+    // オフライン状態で統合編集画面から編集し、サーバー先行更新と競合発生 -> モーダル解決後もマルチセット保持
+    mock.offlineBlocked = true;
+    await page.evaluate(() => {
+      window.sessionStorage.setItem('__E2E_OFFLINE', '1');
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => false,
+      });
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    await page.getByRole('link', { name: '記録を編集' }).click();
+    await page.locator('input[id$="-set-1-rep-2"]').first().fill('16.05');
+    await page.getByRole('button', { name: '変更を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+    await expect(page.getByText('未送信 1件')).toBeVisible();
+
+    // サーバー側で先にrevisionを進める
+    const curServerSet = mock.state.set_results[0];
+    curServerSet.revision += 1;
+    curServerSet.updated_at = new Date().toISOString();
+
+    mock.offlineBlocked = false;
+    await page.evaluate(() => {
+      window.sessionStorage.removeItem('__E2E_OFFLINE');
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => true,
+      });
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await expect(page.getByText(/同じ記録への変更が重なりました/)).toBeVisible();
+    await page.getByRole('button', { name: '競合を確認・解決' }).click();
+    const conflictDialog = page.getByRole('dialog', { name: '変更の競合を解決' });
+    await expect(conflictDialog).toBeVisible();
+    await expect(conflictDialog.getByText(/Set1: 15\.80\/16\.05/)).toBeVisible();
+    await conflictDialog.getByRole('button', { name: '入力内容で統合して保存' }).click();
+    await expect(page.getByText(/#1 15\.80 \/ #2 16\.05 \/ #3 16\.10 \/ #4 15\.95/)).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByText('メモ: 3セット目は50m×2に変更', { exact: true })).toBeVisible();
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
+
+  test('16. Phase 2 回帰検証：既存日次メモ保持・明示空欄保存・空文字下書き復元・複数エントリ日編集選択・コーチ編集URL遮断', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // コーチが2つ目の共有メニューも作成
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page.getByRole('link', { name: '新規作成' }).click();
+    await page.locator('#menu-title').fill('同日2本目メニュー');
+    await page.locator('input[id$="-distance"]').first().fill('50');
+    await page.locator('input[id$="-reps"]').first().fill('2');
+    await page.locator('input[id$="-sets"]').first().fill('1');
+    await page.getByLabel('保存後に選手へ共有する').check();
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByRole('heading', { name: '同日2本目メニュー' })).toBeVisible();
+
+    // 選手が初回練習を記録（日次メモ・合計時間・全体評価・感想をすべて入力）
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await page.getByRole('link', { name: '練習を記録する' }).click();
+    await page.locator('#log-practice-date').fill('2026-11-27');
+    await page.locator('#log-day-note').fill('消えてはいけない既存メモ');
+    await page.locator('#log-total-time').fill('40:00');
+    await page.locator('#log-entry-rating').selectOption('5');
+    await page.locator('#log-entry-impression').fill('初回エントリの感想');
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+    const dayUrl = page.url();
+    const dayId = dayUrl.split('/logs/day/')[1];
+
+    // 1. /logs/new に直接遷移し(?dayId=なし)、同じ日付を指定してメモ欄未編集で別メニューを追加 -> 既存日次メモ保持
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await page.getByRole('link', { name: '練習を記録する' }).click();
+    await page.locator('#log-practice-date').fill('2026-11-27');
+    await expect(page.locator('#log-day-note')).toHaveValue('消えてはいけない既存メモ');
+    await page.locator('#log-menu-version-select').selectOption({ label: '同日2本目メニュー (v1)' });
+    await page.locator('#log-entry-impression').fill('2本目エントリ追加');
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(new RegExp(`#/logs/day/${dayId}$`));
+    await expect(page.getByText('消えてはいけない既存メモ')).toBeVisible();
+    await expect(page.getByText('2本目エントリ追加')).toBeVisible();
+
+    // 2. 同じ日付へさらに記録を追加する際、メモ欄を明示的に空欄へ編集した場合は空文字で保存されること
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await page.getByRole('link', { name: '練習を記録する' }).click();
+    await page.locator('#log-practice-date').fill('2026-11-27');
+    await expect(page.locator('#log-day-note')).toHaveValue('消えてはいけない既存メモ');
+    await page.locator('#log-day-note').fill('');
+    await page.locator('#log-entry-impression').fill('メモ明示クリア時のエントリ');
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(new RegExp(`#/logs/day/${dayId}$`));
+    await expect(page.getByText('消えてはいけない既存メモ')).toHaveCount(0);
+    await expect(page.getByText('メモ明示クリア時のエントリ')).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(mock.state.practice_days.find((d) => d.id === dayId)?.note).toBe('');
+
+    // 3. /logs/day/:dayId/edit に複数エントリがある状態で遷移 -> 先頭1件を暗黙編集せず選択画面を出す
+    await page.goto(`/#/logs/day/${dayId}/edit`);
+    await expect(page.getByRole('heading', { name: '編集する練習メニューを選択' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'この記録を編集' })).toHaveCount(3);
+
+    // 先頭エントリの /logs/entry/:entryId/edit へ遷移して合計時間・全体評価・感想を空欄にしてリロード -> 空欄のまま復元
+    await page.getByRole('link', { name: 'この記録を編集' }).first().click();
+    await expect(page).toHaveURL(/#\/logs\/entry\/.+\/edit$/);
+    const entry1Id = page.url().split('/logs/entry/')[1].replace('/edit', '');
+    await expect(page.locator('#log-total-time')).toHaveValue('40:00.00');
+    await expect(page.locator('#log-entry-rating')).toHaveValue('5');
+    await expect(page.locator('#log-entry-impression')).toHaveValue('初回エントリの感想');
+
+    await page.locator('#log-total-time').fill('');
+    await page.locator('#log-entry-rating').selectOption('');
+    await page.locator('#log-entry-impression').fill('');
+    await page.waitForTimeout(450);
+    await page.reload();
+    await expect(page.getByText('入力途中の下書きを復元しました。')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('#log-total-time')).toHaveValue('');
+    await expect(page.locator('#log-entry-rating')).toHaveValue('');
+    await expect(page.locator('#log-entry-impression')).toHaveValue('');
+
+    // 空欄のまま変更保存するとDBにもnull/空文字が保存される
+    await page.getByRole('button', { name: '変更を保存する' }).click();
+    await expect(page).toHaveURL(new RegExp(`#/logs/day/${dayId}$`));
+    await page.waitForTimeout(300);
+    const updatedEntry1 = mock.state.practice_entries.find((en) => en.id === entry1Id);
+    expect(updatedEntry1?.total_time_ms).toBeNull();
+    expect(updatedEntry1?.rating).toBeNull();
+    expect(updatedEntry1?.impression).toBe('');
+
+    // 4. コーチが編集画面URL (/logs/entry/:entryId/edit および /logs/day/:dayId/edit) へ直接遷移しても編集・保存不可
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await expect(page.locator('header button').filter({ hasText: '佐藤 コーチ' })).toBeVisible();
+
+    await page.goto(`/#/logs/entry/${entry1Id}/edit`);
+    await expect(page.getByText(/練習記録の編集は選手アカウントのみ操作できます/)).toBeVisible();
+    await expect(page.getByRole('button', { name: '変更を保存する' })).toHaveCount(0);
+
+    await page.goto(`/#/logs/day/${dayId}/edit`);
+    await expect(page.getByText(/練習記録の編集は選手アカウントのみ操作できます/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: '編集する練習メニューを選択' })).toHaveCount(0);
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
+
+  test('17. Phase 2 回帰検証：競合解決でセット別評価・メモを編集しても詳細表示・変更履歴が一致し他セットを破壊しない', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // コーチが 25m × 2本 × 2セット の共有メニューを作成
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page.getByRole('link', { name: '新規作成' }).click();
+    await page.locator('#menu-title').fill('競合セット評価検証メニュー');
+    await page.locator('input[id$="-distance"]').first().fill('25');
+    await page.locator('input[id$="-reps"]').first().fill('2');
+    await page.locator('input[id$="-sets"]').first().fill('2');
+    await page.getByLabel('保存後に選手へ共有する').check();
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByRole('heading', { name: '競合セット評価検証メニュー' })).toBeVisible();
+
+    // 選手が初回記録を保存（Set 1 と Set 2 で異なる評価・メモ）
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page
+      .locator('div')
+      .filter({ hasText: '競合セット評価検証メニュー' })
+      .getByRole('link', { name: 'このメニューで記録' })
+      .first()
+      .click();
+
+    await page.locator('label[for$="-toggle"]').first().click();
+    await page.locator('input[id$="-set-1-rep-1"]').first().fill('15.80');
+    await page.locator('input[id$="-set-1-rep-2"]').first().fill('16.10');
+    await page.locator('select[id$="-set-1-rating"]').first().selectOption('5');
+    await page.locator('input[id$="-set-1-memo"]').first().fill('Set1初期メモ');
+    await page.locator('input[id$="-set-2-rep-1"]').first().fill('16.40');
+    await page.locator('input[id$="-set-2-rep-2"]').first().fill('16.60');
+    await page.locator('select[id$="-set-2-rating"]').first().selectOption('3');
+    await page.locator('input[id$="-set-2-memo"]').first().fill('Set2保持メモ');
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+    await page.waitForTimeout(300);
+
+    // オフライン状態で編集し競合を起こす
+    mock.offlineBlocked = true;
+    await page.evaluate(() => {
+      window.sessionStorage.setItem('__E2E_OFFLINE', '1');
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => false,
+      });
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    await page.getByRole('link', { name: '記録を編集' }).click();
+    await page.locator('input[id$="-set-1-rep-2"]').first().fill('16.05');
+    await page.locator('input[id$="-set-1-memo"]').first().fill('Set1オフライン編集');
+    await page.getByRole('button', { name: '変更を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+    await expect(page.getByText('未送信 1件')).toBeVisible();
+
+    // サーバー側で先にrevisionを更新して履歴を作る
+    const srvSet = mock.state.set_results[0];
+    const prevSnapshot = { ...srvSet };
+    srvSet.revision = Number(srvSet.revision ?? 1) + 1;
+    srvSet.updated_at = new Date().toISOString();
+    mock.state.record_history.push({
+      id: '99999999-9999-4999-8999-999999999991',
+      table_name: 'set_results',
+      record_id: srvSet.id,
+      revision: srvSet.revision,
+      old_data: prevSnapshot,
+      changed_by: '11111111-1111-4111-8111-111111111111',
+      changed_at: new Date().toISOString(),
+    });
+
+    // 再接続して競合解決モーダルで Set 1 の評価・メモのみ変更して統合保存
+    mock.offlineBlocked = false;
+    await page.evaluate(() => {
+      window.sessionStorage.removeItem('__E2E_OFFLINE');
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => true,
+      });
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await expect(page.getByText(/同じ記録への変更が重なりました/)).toBeVisible();
+    await page.getByRole('button', { name: '競合を確認・解決' }).click();
+    const conflictDialog = page.getByRole('dialog', { name: '変更の競合を解決' });
+    await expect(conflictDialog).toBeVisible();
+    await expect(conflictDialog.locator('#conflict-set-1-memo')).toHaveValue('Set1オフライン編集');
+    await expect(conflictDialog.locator('#conflict-set-2-memo')).toHaveValue('Set2保持メモ');
+
+    await conflictDialog.locator('#conflict-set-1-rating').selectOption('2');
+    await conflictDialog.locator('#conflict-set-1-memo').fill('Set1競合解決後');
+    await conflictDialog.getByRole('button', { name: '入力内容で統合して保存' }).click();
+
+    // 同期完了を待機して詳細表示・変更履歴・Mock DBの一致を確認
+    await expect(page.getByText('メモ: Set1競合解決後', { exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByText('メモ: Set2保持メモ', { exact: true })).toBeVisible();
+    await expect(page.getByText('評価 2/5').first()).toBeVisible();
+    await expect(page.getByText('評価 3/5').first()).toBeVisible();
+    await expect(
+      page.getByText(/Set1\(15\.80\/16\.05 · 評価2\/5 · メモ: Set1競合解決後\)/).first()
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Set2\(16\.40\/16\.60 · 評価3\/5 · メモ: Set2保持メモ\)/).first()
+    ).toBeVisible();
+
+    await page.waitForTimeout(300);
+    const savedAfterMerge = mock.state.set_results[0] as {
+      rating: number | null;
+      impression: string;
+      splits: Array<{ set?: number; rep: number; set_rating?: number; set_impression?: string }>;
+    };
+    expect(savedAfterMerge.rating).toBe(2);
+    expect(savedAfterMerge.impression).toBe('Set1競合解決後');
+    expect(savedAfterMerge.splits.find((s) => s.set === 1 && s.rep === 1)?.set_rating).toBe(2);
+    expect(savedAfterMerge.splits.find((s) => s.set === 1 && s.rep === 1)?.set_impression).toBe('Set1競合解決後');
+    expect(savedAfterMerge.splits.find((s) => s.set === 2 && s.rep === 1)?.set_rating).toBe(3);
+    expect(savedAfterMerge.splits.find((s) => s.set === 2 && s.rep === 1)?.set_impression).toBe('Set2保持メモ');
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
 });
+

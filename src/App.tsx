@@ -50,6 +50,8 @@ const AuthenticatedApp: React.FC = () => {
         <Route path="/logs" element={<PracticeLogListPage />} />
         <Route path="/logs/new" element={<PracticeLogEditorPage />} />
         <Route path="/logs/day/:dayId" element={<PracticeLogDetailPage />} />
+        <Route path="/logs/day/:dayId/edit" element={<PracticeLogEditorPage />} />
+        <Route path="/logs/entry/:entryId/edit" element={<PracticeLogEditorPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

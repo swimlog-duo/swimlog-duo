@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Save, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { deleteDraft, loadDraft, saveDraft } from '../../lib/offlineDb';
@@ -12,8 +12,11 @@ import {
 } from '../../types/database';
 import {
   calculateMenuMetrics,
+  computeMenuCircleInterval,
   computeRowDistance,
   createRowId,
+  formatCircleDurationLabel,
+  formatCircleInput,
   formatDistanceM,
   MAX_MENU_ROWS,
   validateMenuVersionInput,
@@ -48,6 +51,9 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
 }) => {
   const [draft, setDraft] = useState<string>(String(value));
   const [isFocused, setIsFocused] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const listboxId = `${id}-listbox`;
 
   useEffect(() => {
     if (!isFocused) {
@@ -55,41 +61,30 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
     }
   }, [value, isFocused]);
 
-  const isPreset = presets.includes(value);
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [isOpen]);
 
   return (
-    <div>
+    <div ref={containerRef} className="relative">
       <label
         htmlFor={id}
         className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
       >
         {label}
       </label>
-      <div className="mt-1 grid grid-cols-2 gap-1.5">
-        <select
-          aria-label={`${label}の候補を選択`}
-          value={isPreset ? String(value) : 'custom'}
-          onChange={(e) => {
-            if (e.target.value === 'custom') {
-              const el = document.getElementById(id) as HTMLInputElement | null;
-              el?.focus();
-              el?.select();
-              return;
-            }
-            const nextVal = Number(e.target.value);
-            setDraft(String(nextVal));
-            onChange(nextVal);
-          }}
-          className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-base sm:text-xs font-mono-num dark:border-slate-700 dark:bg-[#07111e]"
-        >
-          {presets.map((p) => (
-            <option key={p} value={String(p)}>
-              {p}
-              {unit}
-            </option>
-          ))}
-          <option value="custom">直接入力</option>
-        </select>
+      <div className="mt-1 flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white focus-within:border-[#0077b6] dark:border-slate-700 dark:bg-[#07111e] dark:focus-within:border-[#38bdf8]">
         <input
           id={id}
           type="number"
@@ -98,7 +93,18 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
           max={max}
           step={step}
           value={draft}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
           onFocus={() => setIsFocused(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              setIsOpen(true);
+            } else if (e.key === 'Escape') {
+              setIsOpen(false);
+            }
+          }}
           onChange={(e) => {
             const raw = e.target.value;
             setDraft(raw);
@@ -120,9 +126,61 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
               onChange(clamped);
             }
           }}
-          className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+          className="w-full min-w-0 bg-transparent pl-2.5 pr-1 py-2 font-mono-num text-base sm:text-sm text-[#0b1f3a] focus:outline-none dark:text-slate-100"
         />
+        <span className="shrink-0 pr-1.5 font-mono-num text-xs text-slate-400 select-none">
+          {unit}
+        </span>
+        <button
+          type="button"
+          aria-label={`${label}の候補を選択`}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-r-xl border-l border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
       </div>
+
+      {isOpen && (
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label={`${label}の候補`}
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-[#0e1b2e]"
+        >
+          {presets.map((p) => {
+            const selected = p === value;
+            return (
+              <button
+                key={p}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setDraft(String(p));
+                  onChange(p);
+                  setIsOpen(false);
+                }}
+                className={`flex w-full min-h-[40px] items-center justify-between rounded-lg px-3 text-left font-mono-num text-sm transition ${
+                  selected
+                    ? 'bg-[#0077b6]/10 font-bold text-[#0077b6] dark:bg-[#38bdf8]/15 dark:text-[#38bdf8]'
+                    : 'text-[#0b1f3a] hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span>
+                  {p}
+                  {unit}
+                </span>
+                {selected && <span className="text-[11px]">選択中</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
@@ -193,6 +251,7 @@ export const MenuEditorPage: React.FC = () => {
   const submittedRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
+  const [pendingDeleteRowId, setPendingDeleteRowId] = useState<string | null>(null);
   const isDirtyRef = useRef(false);
   const hydratedVersionIdRef = useRef<string | null>(sourceLatestVersion?.id ?? null);
   const loadedDraftScopeRef = useRef<string | null>(null);
@@ -275,13 +334,25 @@ export const MenuEditorPage: React.FC = () => {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
+  const normalizedRowsForCalc = useMemo(
+    () =>
+      rows.map((r) => ({
+        ...r,
+        circle: formatCircleInput(r.circle),
+      })),
+    [rows]
+  );
   const metrics = useMemo(() => calculateMenuMetrics(rows), [rows]);
+  const circleInterval = useMemo(
+    () => computeMenuCircleInterval(normalizedRowsForCalc),
+    [normalizedRowsForCalc]
+  );
   const validation = useMemo(() => validateMenuVersionInput(title, rows), [title, rows]);
 
   if (!isCoach) {
     return (
       <div className="rounded-2xl border border-rose-300 bg-rose-50 p-6 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
-        メニューの作成・改訂はコーチアカウントのみ操作できます。
+        メニューの作成・編集はコーチアカウントのみ操作できます。
       </div>
     );
   }
@@ -297,10 +368,19 @@ export const MenuEditorPage: React.FC = () => {
     setRows((prev) => [...prev, makeEmptyRow()]);
   };
 
-  const removeRow = (idx: number) => {
+  const requestRemoveRow = (rowId: string) => {
     if (rows.length <= 1) return;
+    setPendingDeleteRowId(rowId);
+  };
+
+  const confirmRemoveRow = () => {
+    if (!pendingDeleteRowId || rows.length <= 1) {
+      setPendingDeleteRowId(null);
+      return;
+    }
     isDirtyRef.current = true;
-    setRows((prev) => prev.filter((_, i) => i !== idx));
+    setRows((prev) => prev.filter((r) => r.id !== pendingDeleteRowId));
+    setPendingDeleteRowId(null);
   };
 
   const moveRow = (idx: number, dir: -1 | 1) => {
@@ -319,8 +399,25 @@ export const MenuEditorPage: React.FC = () => {
     e.preventDefault();
     if (submittingRef.current) return;
     setSubmitError(null);
-    if (!validation.valid) {
-      setSubmitError(validation.errors.join(' '));
+
+    const preparedRows: MenuItemRow[] = rows.map((r) => {
+      const normalizedCircle = formatCircleInput(r.circle);
+      let normalizedHr: string | null = null;
+      if (r.hr != null) {
+        const hrText = String(r.hr).trim();
+        normalizedHr = hrText === '' ? null : hrText;
+      }
+      return {
+        ...r,
+        circle: normalizedCircle,
+        hr: normalizedHr,
+      };
+    });
+    setRows(preparedRows);
+
+    const check = validateMenuVersionInput(title, preparedRows);
+    if (!check.valid) {
+      setSubmitError(check.errors.join(' '));
       return;
     }
 
@@ -331,19 +428,19 @@ export const MenuEditorPage: React.FC = () => {
         await reviseMenu({
           menuId,
           title,
-          rows,
+          rows: preparedRows,
           shareAfter,
         });
         submittedRef.current = true;
         isDirtyRef.current = false;
         if (userId) await deleteDraft(userId, draftKey);
         navigate(`/menus/${menuId}`, {
-          state: { saveNotice: '新しいバージョンを保存しました。' },
+          state: { saveNotice: 'メニューの変更を保存しました。' },
         });
       } else {
         const newId = await createMenu({
           title,
-          rows,
+          rows: preparedRows,
           shareNow: shareAfter,
         });
         submittedRef.current = true;
@@ -361,16 +458,21 @@ export const MenuEditorPage: React.FC = () => {
     }
   };
 
+  const pendingDeleteIndex = pendingDeleteRowId
+    ? rows.findIndex((r) => r.id === pendingDeleteRowId)
+    : -1;
+  const pendingDeleteRow = pendingDeleteIndex >= 0 ? rows[pendingDeleteIndex] : null;
+
   return (
     <form onSubmit={handleSave} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
-            {isRevisionMode ? 'メニュー改訂（新バージョン作成）' : '新しい練習メニューを作成'}
+            {isRevisionMode ? '練習メニューを編集' : '新しい練習メニューを作成'}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {isRevisionMode
-              ? 'これまでの版を残したまま、新しいバージョンを作成します。'
+              ? '変更内容を保存すると最新版として反映されます（過去の練習記録が参照している内容はそのまま残ります）。'
               : '練習ブロックを追加すると、総距離と強度割合が自動で計算されます。'}
           </p>
         </div>
@@ -433,6 +535,26 @@ export const MenuEditorPage: React.FC = () => {
             {rows.length}/{MAX_MENU_ROWS}行
           </div>
         </div>
+
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#07111e]/70">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              サークル基準の予定時間
+            </span>
+            <span className="font-mono-num text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+              {circleInterval.totalIntervalMs != null
+                ? `${formatCircleDurationLabel(circleInterval.totalIntervalMs)}${
+                    circleInterval.hasCircleForAll ? '' : '（一部未設定行を除く）'
+                  }`
+                : circleInterval.summaryText}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            {circleInterval.totalIntervalMs != null
+              ? '※ 各行の「サークル時間 × 本数 × セット数」の合計です（実際の泳速や休憩時間の実数値ではありません）。'
+              : '※ サークルが未設定のため算出できません（根拠のない推定時間は表示しません）。'}
+          </p>
+        </div>
       </section>
 
       {/* Menu Rows Builder */}
@@ -487,7 +609,7 @@ export const MenuEditorPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => removeRow(index)}
+                    onClick={() => requestRemoveRow(row.id)}
                     disabled={rows.length <= 1}
                     aria-label="行を削除"
                     className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-rose-500 hover:bg-rose-50 disabled:opacity-30 dark:hover:bg-rose-950/40"
@@ -571,7 +693,7 @@ export const MenuEditorPage: React.FC = () => {
                       value={row.distance_m}
                       min={0}
                       max={10000}
-                      step={25}
+                      step={1}
                       unit="m"
                       presets={DISTANCE_PRESETS}
                       onChange={(nextVal) => updateRow(index, { distance_m: nextVal })}
@@ -613,6 +735,12 @@ export const MenuEditorPage: React.FC = () => {
                         type="text"
                         value={row.circle}
                         onChange={(e) => updateRow(index, { circle: e.target.value })}
+                        onBlur={(e) => {
+                          const formatted = formatCircleInput(e.target.value);
+                          if (formatted !== row.circle) {
+                            updateRow(index, { circle: formatted });
+                          }
+                        }}
                         placeholder="1:30"
                         className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
                       />
@@ -627,16 +755,22 @@ export const MenuEditorPage: React.FC = () => {
                       </label>
                       <input
                         id={`${idBase}-hr`}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        value={row.hr ?? ''}
-                        onChange={(e) =>
+                        type="text"
+                        value={row.hr == null ? '' : String(row.hr)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
                           updateRow(index, {
-                            hr: e.target.value ? Number(e.target.value) : null,
-                          })
-                        }
-                        placeholder="160"
+                            hr: raw.trim() === '' ? null : raw,
+                          });
+                        }}
+                        onBlur={(e) => {
+                          const trimmed = e.target.value.trim();
+                          const nextHr = trimmed === '' ? null : trimmed;
+                          if (nextHr !== row.hr) {
+                            updateRow(index, { hr: nextHr });
+                          }
+                        }}
+                        placeholder="例: 160 / 22〜25 / MAX"
                         className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
                       />
                     </div>
@@ -721,10 +855,65 @@ export const MenuEditorPage: React.FC = () => {
             className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0077b6] px-6 text-sm font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
           >
             <Save className="h-4 w-4" />
-            <span>{submitting ? '保存中...' : isRevisionMode ? '新バージョンを保存' : 'メニューを保存'}</span>
+            <span>{submitting ? '保存中...' : isRevisionMode ? '変更を保存' : 'メニューを保存'}</span>
           </button>
         </div>
       </section>
+
+      {pendingDeleteRow && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-menu-row-title"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#0e1b2e] space-y-4">
+            <div className="flex items-center justify-between">
+              <h2
+                id="delete-menu-row-title"
+                className="text-base font-bold text-[#0b1f3a] dark:text-slate-50"
+              >
+                メニュー行を削除しますか？
+              </h2>
+              <button
+                type="button"
+                aria-label="閉じる"
+                onClick={() => setPendingDeleteRowId(null)}
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 dark:bg-[#07111e] dark:text-slate-300 space-y-1">
+              <div className="font-semibold text-[#0b1f3a] dark:text-slate-100">
+                #{pendingDeleteIndex + 1}{' '}
+                {pendingDeleteRow.is_group_header
+                  ? `見出し: ${pendingDeleteRow.instruction || pendingDeleteRow.free_text || '無題'}`
+                  : `${pendingDeleteRow.block_type} ${pendingDeleteRow.distance_m}m × ${pendingDeleteRow.reps}t × ${pendingDeleteRow.sets}s (${pendingDeleteRow.stroke})`}
+              </div>
+              <p className="text-slate-500 dark:text-slate-400">
+                削除を実行するとこの行が編集画面から取り除かれます。キャンセルすると入力中の内容はすべて保持されます。
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteRowId(null)}
+                className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                onClick={confirmRemoveRow}
+                className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                削除する
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 };

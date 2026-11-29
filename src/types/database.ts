@@ -70,10 +70,14 @@ export interface PracticeEntryRow {
 }
 
 export interface SplitRecord {
+  set?: number;
   rep: number;
   time_ms: number | null;
+  actual_dist_m?: number;
   hr?: number | null;
   memo?: string;
+  set_rating?: number | null;
+  set_impression?: string;
 }
 
 export interface SetResultRow {

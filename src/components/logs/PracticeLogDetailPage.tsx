@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Edit2, History, MessageSquare, Plus, Save, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Edit2, History, MessageSquare, Plus, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { getRecordSyncState } from '../../lib/outboxOverlay';
@@ -8,14 +8,14 @@ import type {
   PracticeDayRow,
   PracticeEntryRow,
   SetResultRow,
-  SplitRecord,
 } from '../../types/database';
 import { formatIsoToJstDateTime, formatYmdWithWeekdayJst } from '../../utils/dateJst';
 import {
   calculateMenuMetrics,
+  computeActualEntryDistanceM,
   formatDistanceM,
   formatTimeMs,
-  parseTimeInputToMs,
+  parseSetResultBreakdown,
 } from '../../utils/swimCalculations';
 import { normalizeDisplayName } from '../../utils/displayName';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
@@ -31,6 +31,59 @@ function formatHistoryTableLabel(tableName: string): string {
     default:
       return '練習記録';
   }
+}
+
+function summarizeRawSplits(splits: unknown): string {
+  if (!Array.isArray(splits) || splits.length === 0) return '';
+  const hasStructured = splits.some(
+    (sp) =>
+      sp &&
+      typeof sp === 'object' &&
+      ('set' in sp || 'actual_dist_m' in sp || 'set_rating' in sp || 'set_impression' in sp)
+  );
+  if (hasStructured) {
+    const bySet = new Map<
+      number,
+      { times: string[]; rating: number | null; impression: string }
+    >();
+    for (const sp of splits) {
+      if (!sp || typeof sp !== 'object') continue;
+      const rec = sp as Record<string, unknown>;
+      const setNum = typeof rec.set === 'number' ? rec.set : 1;
+      const ms = typeof rec.time_ms === 'number' ? formatTimeMs(rec.time_ms) : '未測定';
+      const entry = bySet.get(setNum) ?? { times: [], rating: null, impression: '' };
+      entry.times.push(ms);
+      if (entry.rating === null && typeof rec.set_rating === 'number') {
+        entry.rating = rec.set_rating;
+      }
+      if (!entry.impression && typeof rec.set_impression === 'string' && rec.set_impression.trim()) {
+        entry.impression = rec.set_impression.trim();
+      }
+      bySet.set(setNum, entry);
+    }
+    return Array.from(bySet.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([setNum, info]) => {
+        const extras = [
+          info.rating != null ? `評価${info.rating}/5` : '',
+          info.impression ? `メモ: ${info.impression}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return `Set${setNum}(${info.times.join('/')}${extras ? ` · ${extras}` : ''})`;
+      })
+      .join(' ');
+  }
+  const formatted = splits
+    .map((sp) => {
+      if (sp && typeof sp === 'object' && 'time_ms' in sp) {
+        const ms = (sp as { time_ms?: unknown }).time_ms;
+        return typeof ms === 'number' ? formatTimeMs(ms) : '未測定';
+      }
+      return '';
+    })
+    .filter(Boolean);
+  return formatted.join(' / ');
 }
 
 function formatOldDataSummary(
@@ -61,21 +114,11 @@ function formatOldDataSummary(
     }
   } else if (tableName === 'set_results') {
     if (typeof oldData.time_ms === 'number') {
-      parts.push(`タイム: ${formatTimeMs(oldData.time_ms)}`);
+      parts.push(`代表タイム: ${formatTimeMs(oldData.time_ms)}`);
     }
-    if (Array.isArray(oldData.splits) && oldData.splits.length > 0) {
-      const formattedSplits = oldData.splits
-        .map((sp) => {
-          if (sp && typeof sp === 'object' && 'time_ms' in sp) {
-            const ms = (sp as { time_ms?: unknown }).time_ms;
-            return typeof ms === 'number' ? formatTimeMs(ms) : '';
-          }
-          return '';
-        })
-        .filter(Boolean);
-      if (formattedSplits.length > 0) {
-        parts.push(`ラップ: ${formattedSplits.join(' / ')}`);
-      }
+    const splitsSummary = summarizeRawSplits(oldData.splits);
+    if (splitsSummary) {
+      parts.push(`ラップ: ${splitsSummary}`);
     }
     if (typeof oldData.rating === 'number') {
       parts.push(`評価: ${oldData.rating}/5`);
@@ -114,13 +157,12 @@ function formatCurrentDataSummary(
     if (!sr) return '記録なし';
     if (sr.is_deleted) return '削除済み（非表示）';
     const parts: string[] = [];
-    if (sr.time_ms != null) parts.push(`タイム: ${formatTimeMs(sr.time_ms)}`);
-    if (Array.isArray(sr.splits) && sr.splits.length > 0) {
-      parts.push(`ラップ: ${sr.splits.map((sp) => formatTimeMs(sp.time_ms)).join(' / ')}`);
-    }
+    if (sr.time_ms != null) parts.push(`代表タイム: ${formatTimeMs(sr.time_ms)}`);
+    const splitsSummary = summarizeRawSplits(sr.splits);
+    if (splitsSummary) parts.push(`ラップ: ${splitsSummary}`);
     if (sr.rating != null) parts.push(`評価: ${sr.rating}/5`);
     if (sr.impression?.trim()) parts.push(`メモ: ${sr.impression.trim()}`);
-    return parts.length > 0 ? parts.join(' · ') : '記録あり';
+    return parts.length > 0 ? parts.join(' · ') : '実施済（詳細なし）';
   }
   return '最新の状態';
 }
@@ -133,7 +175,6 @@ export const PracticeLogDetailPage: React.FC = () => {
   const {
     dataset,
     outbox,
-    createSetResult,
     updatePracticeDay,
     updatePracticeEntry,
     updateSetResult,
@@ -176,22 +217,6 @@ export const PracticeLogDetailPage: React.FC = () => {
   const [editingDayNote, setEditingDayNote] = useState(false);
   const [dayNoteDraft, setDayNoteDraft] = useState('');
 
-  const [editingEntry, setEditingEntry] = useState<PracticeEntryRow | null>(null);
-  const [entryTimeDraft, setEntryTimeDraft] = useState('');
-  const [entryRatingDraft, setEntryRatingDraft] = useState('');
-  const [entryImpDraft, setEntryImpDraft] = useState('');
-
-  const [editingSet, setEditingSet] = useState<SetResultRow | null>(null);
-  const [creatingSetTarget, setCreatingSetTarget] = useState<{
-    entryId: string;
-    rowId: string;
-    label: string;
-  } | null>(null);
-  const [setTimeDraft, setSetTimeDraft] = useState('');
-  const [setSplitsDraft, setSetSplitsDraft] = useState('');
-  const [setRatingDraft, setSetRatingDraft] = useState('');
-  const [setImpDraft, setSetImpDraft] = useState('');
-
   const [commentEntryId, setCommentEntryId] = useState<string>('');
   const [commentSetResultId, setCommentSetResultId] = useState<string>('');
   const [commentBody, setCommentBody] = useState('');
@@ -224,127 +249,6 @@ export const PracticeLogDetailPage: React.FC = () => {
       setEditingDayNote(false);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : '更新に失敗しました。');
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  };
-
-  const openEntryEdit = (entry: PracticeEntryRow) => {
-    setModalError(null);
-    setEditingEntry(entry);
-    setEntryTimeDraft(entry.total_time_ms != null ? formatTimeMs(entry.total_time_ms) : '');
-    setEntryRatingDraft(entry.rating != null ? String(entry.rating) : '');
-    setEntryImpDraft(entry.impression ?? '');
-  };
-
-  const handleSaveEntryEdit = async () => {
-    if (!editingEntry || savingRef.current) return;
-    setModalError(null);
-    let parsedTimeMs: number | null = null;
-    if (entryTimeDraft.trim()) {
-      parsedTimeMs = parseTimeInputToMs(entryTimeDraft);
-      if (parsedTimeMs === null) {
-        setModalError('合計時間の形式が正しくありません（例: 45:00 または 1:12.50）。');
-        return;
-      }
-    }
-
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      await updatePracticeEntry(editingEntry.id, editingEntry.revision, {
-        total_time_ms: parsedTimeMs,
-        rating: entryRatingDraft ? Number(entryRatingDraft) : null,
-        impression: entryImpDraft,
-      });
-      setEditingEntry(null);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : '更新に失敗しました。');
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  };
-
-  const openSetEdit = (sr: SetResultRow) => {
-    setModalError(null);
-    setCreatingSetTarget(null);
-    setEditingSet(sr);
-    setSetTimeDraft(sr.time_ms != null ? formatTimeMs(sr.time_ms) : '');
-    setSetSplitsDraft(
-      Array.isArray(sr.splits) && sr.splits.length > 0
-        ? sr.splits
-            .map((sp) => (sp.time_ms != null ? formatTimeMs(sp.time_ms) : ''))
-            .filter(Boolean)
-            .join(', ')
-        : ''
-    );
-    setSetRatingDraft(sr.rating != null ? String(sr.rating) : '');
-    setSetImpDraft(sr.impression ?? '');
-  };
-
-  const openSetCreate = (entryId: string, rowId: string, label: string) => {
-    setModalError(null);
-    setEditingSet(null);
-    setCreatingSetTarget({ entryId, rowId, label });
-    setSetTimeDraft('');
-    setSetSplitsDraft('');
-    setSetRatingDraft('');
-    setSetImpDraft('');
-  };
-
-  const handleSaveSetModal = async () => {
-    if ((!editingSet && !creatingSetTarget) || savingRef.current) return;
-    setModalError(null);
-
-    let parsedTimeMs: number | null = null;
-    if (setTimeDraft.trim()) {
-      parsedTimeMs = parseTimeInputToMs(setTimeDraft);
-      if (parsedTimeMs === null) {
-        setModalError('タイムの形式が正しくありません（例: 31.45 または 1:05.20）。');
-        return;
-      }
-    }
-
-    const splitTokens = setSplitsDraft
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const splits: SplitRecord[] = [];
-    for (let idx = 0; idx < splitTokens.length; idx += 1) {
-      const ms = parseTimeInputToMs(splitTokens[idx]);
-      if (ms === null) {
-        setModalError(`ラップ（${splitTokens[idx]}）の形式が正しくありません。`);
-        return;
-      }
-      splits.push({ rep: idx + 1, time_ms: ms });
-    }
-
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      if (editingSet) {
-        await updateSetResult(editingSet.id, editingSet.revision, {
-          time_ms: parsedTimeMs,
-          splits,
-          rating: setRatingDraft ? Number(setRatingDraft) : null,
-          impression: setImpDraft,
-        });
-        setEditingSet(null);
-      } else if (creatingSetTarget) {
-        await createSetResult({
-          entry_id: creatingSetTarget.entryId,
-          row_id: creatingSetTarget.rowId,
-          time_ms: parsedTimeMs,
-          splits,
-          rating: setRatingDraft ? Number(setRatingDraft) : null,
-          impression: setImpDraft.trim(),
-        });
-        setCreatingSetTarget(null);
-      }
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : '保存に失敗しました。');
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -542,6 +446,7 @@ export const PracticeLogDetailPage: React.FC = () => {
         );
         const setByRowId = new Map(setResults.map((s) => [s.row_id, s]));
         const recordedSetCount = executableRows.filter((r) => setByRowId.has(r.id)).length;
+        const actualEntryInfo = computeActualEntryDistanceM(executableRows, setResults);
         const entrySyncInfo = getRecordSyncState(outbox, [
           entry.id,
           ...setResults.map((s) => s.id),
@@ -568,6 +473,9 @@ export const PracticeLogDetailPage: React.FC = () => {
                 </div>
                 <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
                   <span>{formatDistanceM(metrics.totalDistanceM)}</span>
+                  {actualEntryInfo.hasStructuredActuals && (
+                    <span>· 実施合計 {formatDistanceM(actualEntryInfo.totalActualDistanceM)}</span>
+                  )}
                   {entry.total_time_ms != null && (
                     <span>· 合計 {formatTimeMs(entry.total_time_ms)}</span>
                   )}
@@ -576,14 +484,15 @@ export const PracticeLogDetailPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openEntryEdit(entry)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
-                >
-                  <Edit2 className="h-3.5 w-3.5" />
-                  <span>全体記録を編集</span>
-                </button>
+                {isAthlete && (
+                  <Link
+                    to={`/logs/entry/${entry.id}/edit`}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                    <span>記録を編集</span>
+                  </Link>
+                )}
                 {isAthlete && (
                   <button
                     type="button"
@@ -622,6 +531,11 @@ export const PracticeLogDetailPage: React.FC = () => {
                 <div className="mt-0.5 font-mono-num text-sm font-bold text-[#0077b6] dark:text-[#38bdf8]">
                   記録済み {recordedSetCount}/{executableRows.length}セット
                 </div>
+                {actualEntryInfo.hasStructuredActuals && (
+                  <div className="mt-0.5 font-mono-num text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    実施合計 {formatDistanceM(actualEntryInfo.totalActualDistanceM)}
+                  </div>
+                )}
               </div>
               <div>
                 <div className="font-semibold text-slate-500 dark:text-slate-400">
@@ -647,12 +561,22 @@ export const PracticeLogDetailPage: React.FC = () => {
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {executableRows.map((row) => {
                 const sr = setByRowId.get(row.id);
+                const breakdown = sr ? parseSetResultBreakdown(sr, row) : null;
+                const plannedSetCount = Math.max(1, Math.floor(row.sets || 1));
+                const maxSetInBreakdown = breakdown
+                  ? breakdown.sets.reduce((m, s) => Math.max(m, s.setNumber), 0)
+                  : 0;
+                const displaySetNumbers = Array.from(
+                  { length: Math.max(plannedSetCount, maxSetInBreakdown) },
+                  (_, idx) => idx + 1
+                );
+
                 return (
                   <div
                     key={row.id}
-                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
                   >
-                    <div>
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#0b1f3a] dark:text-slate-100">
                         <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                           予定
@@ -678,73 +602,123 @@ export const PracticeLogDetailPage: React.FC = () => {
                           {sr ? '実施済' : '未入力'}
                         </span>
                       </div>
-                      {sr ? (
-                        <div className="mt-1 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
-                          <div className="font-mono-num font-bold text-[#0077b6] dark:text-[#38bdf8]">
-                            タイム: {formatTimeMs(sr.time_ms)}
-                            {sr.rating != null ? ` · 評価 ${sr.rating}/5` : ''}
-                          </div>
-                          {sr.splits?.length > 0 && (
-                            <div className="font-mono-num text-slate-500 dark:text-slate-400">
-                              ラップ:{' '}
-                              {sr.splits
-                                .map((sp) => `#${sp.rep} ${formatTimeMs(sp.time_ms)}`)
-                                .join(' / ')}
+
+                      {sr && breakdown ? (
+                        <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                          {sr.time_ms != null && (
+                            <div className="font-mono-num font-bold text-[#0077b6] dark:text-[#38bdf8]">
+                              代表タイム: {formatTimeMs(sr.time_ms)}
+                              {breakdown.isLegacy && sr.rating != null
+                                ? ` · 評価 ${sr.rating}/5`
+                                : ''}
                             </div>
                           )}
-                          {sr.impression && <div>メモ: {sr.impression}</div>}
+
+                          {!breakdown.isLegacy ? (
+                            breakdown.sets.length === 0 ? (
+                              <div className="text-slate-500 dark:text-slate-400">
+                                実施済（セット詳細の入力なし）
+                              </div>
+                            ) : (
+                              <div className="space-y-1.5">
+                                {displaySetNumbers.map((setNum) => {
+                                  const s = breakdown.sets.find((x) => x.setNumber === setNum);
+                                  if (!s) {
+                                    return (
+                                      <div
+                                        key={setNum}
+                                        className="rounded-lg border border-dashed border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-400 dark:border-slate-800 dark:text-slate-500"
+                                      >
+                                        Set {setNum}: 未実施
+                                      </div>
+                                    );
+                                  }
+                                  return (
+                                    <div
+                                      key={setNum}
+                                      className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 space-y-1 dark:border-slate-800 dark:bg-[#07111e]/60"
+                                    >
+                                      <div className="flex flex-wrap items-center gap-2 font-mono-num font-semibold text-[#0b1f3a] dark:text-slate-100">
+                                        <span>
+                                          Set {s.setNumber}: {s.actualDistM}m×{s.conductedReps}本
+                                        </span>
+                                        {s.rating != null && (
+                                          <span className="text-[#0077b6] dark:text-[#38bdf8]">
+                                            · 評価 {s.rating}/5
+                                          </span>
+                                        )}
+                                      </div>
+                                      {s.reps.length > 0 && (
+                                        <div className="font-mono-num text-[11px] text-slate-600 dark:text-slate-300">
+                                          タイム:{' '}
+                                          {s.reps
+                                            .map(
+                                              (r) =>
+                                                `#${r.rep} ${
+                                                  r.time_ms != null ? formatTimeMs(r.time_ms) : '未測定'
+                                                }`
+                                            )
+                                            .join(' / ')}
+                                        </div>
+                                      )}
+                                      {s.impression && (
+                                        <div className="text-[11px] text-slate-700 dark:text-slate-200">
+                                          メモ: {s.impression}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )
+                          ) : (
+                            <div className="space-y-0.5">
+                              {sr.time_ms == null && sr.rating != null && (
+                                <div className="font-mono-num font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+                                  評価 {sr.rating}/5
+                                </div>
+                              )}
+                              {sr.splits?.length > 0 && (
+                                <div className="font-mono-num text-slate-500 dark:text-slate-400">
+                                  ラップ:{' '}
+                                  {sr.splits
+                                    .map(
+                                      (sp) =>
+                                        `#${sp.rep} ${
+                                          sp.time_ms != null ? formatTimeMs(sp.time_ms) : '未測定'
+                                        }`
+                                    )
+                                    .join(' / ')}
+                                </div>
+                              )}
+                              {sr.impression && <div>メモ: {sr.impression}</div>}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="mt-0.5 text-xs text-slate-400">未記録</div>
                       )}
                     </div>
 
-                    {sr ? (
-                      <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                    {sr && isAthlete && (
+                      <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
                         <button
                           type="button"
-                          onClick={() => openSetEdit(sr)}
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+                          onClick={() => {
+                            setModalError(null);
+                            setDeleteTarget({
+                              type: 'set',
+                              id: sr.id,
+                              revision: sr.revision,
+                              label: `${row.distance_m}m×${row.reps}×${row.sets} ${row.stroke} の記録`,
+                            });
+                          }}
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-300 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40 whitespace-nowrap"
                         >
-                          <Edit2 className="h-3.5 w-3.5" />
-                          <span>編集</span>
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>削除</span>
                         </button>
-                        {isAthlete && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setModalError(null);
-                              setDeleteTarget({
-                                type: 'set',
-                                id: sr.id,
-                                revision: sr.revision,
-                                label: `${row.distance_m}m×${row.reps}×${row.sets} ${row.stroke} の記録`,
-                              });
-                            }}
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-300 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40 whitespace-nowrap"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>削除</span>
-                          </button>
-                        )}
                       </div>
-                    ) : (
-                      isAthlete && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openSetCreate(
-                              entry.id,
-                              row.id,
-                              `${row.distance_m}m×${row.reps}×${row.sets} ${row.stroke}`
-                            )
-                          }
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#0077b6]/30 bg-[#0077b6]/10 px-3.5 text-xs font-semibold text-[#0b1f3a] hover:bg-[#0077b6]/15 dark:border-[#38bdf8]/40 dark:bg-[#38bdf8]/15 dark:text-sky-200 self-start sm:self-center whitespace-nowrap"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>記録追加</span>
-                        </button>
-                      )
                     )}
                   </div>
                 );
@@ -919,200 +893,6 @@ export const PracticeLogDetailPage: React.FC = () => {
           </div>
         )}
       </section>
-
-      {/* Edit Entry Modal */}
-      {editingEntry && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-entry-modal-title"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#0e1b2e] space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 id="edit-entry-modal-title" className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
-                実施記録の編集
-              </h3>
-              <button
-                type="button"
-                aria-label="閉じる"
-                onClick={() => setEditingEntry(null)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {modalError && (
-              <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
-                {modalError}
-              </div>
-            )}
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="edit-entry-time" className="block text-xs font-semibold">
-                  合計時間
-                </label>
-                <input
-                  id="edit-entry-time"
-                  type="text"
-                  value={entryTimeDraft}
-                  onChange={(e) => setEntryTimeDraft(e.target.value)}
-                  placeholder="45:00"
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                />
-              </div>
-              <div>
-                <label htmlFor="edit-entry-rating" className="block text-xs font-semibold">
-                  評価 (1〜5)
-                </label>
-                <select
-                  id="edit-entry-rating"
-                  value={entryRatingDraft}
-                  onChange={(e) => setEntryRatingDraft(e.target.value)}
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                >
-                  <option value="">未設定</option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="edit-entry-impression" className="block text-xs font-semibold">
-                  感想・メモ
-                </label>
-                <textarea
-                  id="edit-entry-impression"
-                  rows={3}
-                  value={entryImpDraft}
-                  onChange={(e) => setEntryImpDraft(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleSaveEntryEdit()}
-              className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0077b6] text-sm font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a]"
-            >
-              <Save className="h-4 w-4" />
-              <span>{saving ? '保存中...' : '変更を保存'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Edit or Create Set Result Modal */}
-      {(editingSet || creatingSetTarget) && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-set-modal-title"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#0e1b2e] space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 id="edit-set-modal-title" className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
-                {editingSet
-                  ? 'セット結果の編集'
-                  : `セット結果の追加 (${creatingSetTarget?.label})`}
-              </h3>
-              <button
-                type="button"
-                aria-label="閉じる"
-                onClick={() => {
-                  setEditingSet(null);
-                  setCreatingSetTarget(null);
-                }}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {modalError && (
-              <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
-                {modalError}
-              </div>
-            )}
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="edit-set-time" className="block text-xs font-semibold">
-                  タイム（例 31.45）
-                </label>
-                <input
-                  id="edit-set-time"
-                  type="text"
-                  value={setTimeDraft}
-                  onChange={(e) => setSetTimeDraft(e.target.value)}
-                  placeholder="31.45"
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                />
-              </div>
-              <div>
-                <label htmlFor="edit-set-splits" className="block text-xs font-semibold">
-                  各本ラップ（カンマ区切り）
-                </label>
-                <input
-                  id="edit-set-splits"
-                  type="text"
-                  value={setSplitsDraft}
-                  onChange={(e) => setSetSplitsDraft(e.target.value)}
-                  placeholder="31.2, 31.5, 31.8"
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                />
-              </div>
-              <div>
-                <label htmlFor="edit-set-rating" className="block text-xs font-semibold">
-                  評価 (1〜5)
-                </label>
-                <select
-                  id="edit-set-rating"
-                  value={setRatingDraft}
-                  onChange={(e) => setSetRatingDraft(e.target.value)}
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                >
-                  <option value="">未設定</option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="edit-set-impression" className="block text-xs font-semibold">
-                  メモ・感想
-                </label>
-                <textarea
-                  id="edit-set-impression"
-                  rows={2}
-                  value={setImpDraft}
-                  onChange={(e) => setSetImpDraft(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#07111e]"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleSaveSetModal()}
-              className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0077b6] text-sm font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a]"
-            >
-              <Save className="h-4 w-4" />
-              <span>
-                {saving
-                  ? '保存中...'
-                  : editingSet
-                  ? '変更を保存'
-                  : 'セット結果を追加'}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Athlete Soft-Delete Confirmation Modal */}
       {deleteTarget && (

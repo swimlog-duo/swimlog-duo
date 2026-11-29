@@ -1,8 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Check, RefreshCw, X } from 'lucide-react';
 import { useSwimData } from '../../hooks/useSwimData';
+import type { SplitRecord } from '../../types/database';
 import type { OutboxItem } from '../../types/domain';
-import { formatTimeMs, parseTimeInputToMs } from '../../utils/swimCalculations';
+import {
+  applyStructuredSetMetaToSplits,
+  extractStructuredSetMetaEdits,
+  formatTimeMs,
+  parseTimeInputToMs,
+  type StructuredSetMetaEdit,
+} from '../../utils/swimCalculations';
 
 interface ConflictResolverModalProps {
   item: OutboxItem;
@@ -20,6 +27,57 @@ function formatConflictTargetLabel(tableName: string): string {
     default:
       return '練習データ';
   }
+}
+
+function summarizeSplitsForConflict(raw: unknown): string {
+  if (!Array.isArray(raw) || raw.length === 0) return '—';
+  const hasStructured = raw.some(
+    (sp) =>
+      sp &&
+      typeof sp === 'object' &&
+      ('set' in sp || 'actual_dist_m' in sp || 'set_rating' in sp || 'set_impression' in sp)
+  );
+  if (!hasStructured) {
+    return `${raw.length}本 (${raw
+      .map((sp) => {
+        if (sp && typeof sp === 'object' && 'time_ms' in sp) {
+          const ms = (sp as { time_ms?: unknown }).time_ms;
+          return typeof ms === 'number' ? formatTimeMs(ms) : '未測定';
+        }
+        return '—';
+      })
+      .join(' / ')})`;
+  }
+  const bySet = new Map<
+    number,
+    { reps: string[]; rating: number | null; impression: string }
+  >();
+  for (const sp of raw) {
+    if (!sp || typeof sp !== 'object') continue;
+    const rec = sp as Record<string, unknown>;
+    const setNum = typeof rec.set === 'number' ? rec.set : 1;
+    const entry = bySet.get(setNum) ?? { reps: [], rating: null, impression: '' };
+    entry.reps.push(typeof rec.time_ms === 'number' ? formatTimeMs(rec.time_ms) : '未測定');
+    if (entry.rating === null && typeof rec.set_rating === 'number') {
+      entry.rating = rec.set_rating;
+    }
+    if (!entry.impression && typeof rec.set_impression === 'string' && rec.set_impression.trim()) {
+      entry.impression = rec.set_impression.trim();
+    }
+    bySet.set(setNum, entry);
+  }
+  return Array.from(bySet.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([setNum, info]) => {
+      const extras = [
+        info.rating != null ? `評価${info.rating}` : '',
+        info.impression ? info.impression : '',
+      ]
+        .filter(Boolean)
+        .join('・');
+      return `Set${setNum}: ${info.reps.join('/')}${extras ? ` (${extras})` : ''}`;
+    })
+    .join(' / ');
 }
 
 export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
@@ -61,6 +119,19 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
         : null;
     return ms != null ? formatTimeMs(ms) : '';
   });
+  const baseStructuredSplits = useMemo<SplitRecord[]>(() => {
+    if (Array.isArray(currentItem.payload.splits)) {
+      return currentItem.payload.splits as SplitRecord[];
+    }
+    if (Array.isArray(serverRecord?.splits)) {
+      return serverRecord.splits as SplitRecord[];
+    }
+    return [];
+  }, [currentItem.payload.splits, serverRecord?.splits]);
+  const [mergedSetEdits, setMergedSetEdits] = useState<StructuredSetMetaEdit[]>(() =>
+    extractStructuredSetMetaEdits(baseStructuredSplits)
+  );
+  const hasStructuredSets = tableName === 'set_results' && mergedSetEdits.length > 0;
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refetchError, setRefetchError] = useState<string | null>(null);
@@ -77,8 +148,15 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
     } else if (tableName === 'practice_entries') {
       rows.push({
         label: '合計時間',
-        serverVal: serverRecord ? formatTimeMs(srv.total_time_ms as number | null) : '未取得',
-        localVal: formatTimeMs(currentItem.payload.total_time_ms as number | null),
+        serverVal: serverRecord
+          ? typeof srv.total_time_ms === 'number'
+            ? formatTimeMs(srv.total_time_ms)
+            : '未入力'
+          : '未取得',
+        localVal:
+          typeof currentItem.payload.total_time_ms === 'number'
+            ? formatTimeMs(currentItem.payload.total_time_ms)
+            : '未入力',
       });
       rows.push({
         label: '評価',
@@ -96,9 +174,21 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
       });
     } else if (tableName === 'set_results') {
       rows.push({
-        label: 'タイム',
-        serverVal: serverRecord ? formatTimeMs(srv.time_ms as number | null) : '未取得',
-        localVal: formatTimeMs(currentItem.payload.time_ms as number | null),
+        label: '代表タイム',
+        serverVal: serverRecord
+          ? typeof srv.time_ms === 'number'
+            ? formatTimeMs(srv.time_ms)
+            : '未入力'
+          : '未取得',
+        localVal:
+          typeof currentItem.payload.time_ms === 'number'
+            ? formatTimeMs(currentItem.payload.time_ms)
+            : '未入力',
+      });
+      rows.push({
+        label: 'セット別・ラップ',
+        serverVal: serverRecord ? summarizeSplitsForConflict(srv.splits) : '未取得',
+        localVal: summarizeSplitsForConflict(currentItem.payload.splits),
       });
       rows.push({
         label: '評価',
@@ -130,6 +220,13 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
           setMergedImpression(srv.impression);
         }
         if (!mergedRating && srv.rating != null) setMergedRating(String(srv.rating));
+        if (
+          tableName === 'set_results' &&
+          mergedSetEdits.length === 0 &&
+          Array.isArray(srv.splits)
+        ) {
+          setMergedSetEdits(extractStructuredSetMetaEdits(srv.splits));
+        }
       }
     } catch (err) {
       setRefetchError(
@@ -160,13 +257,22 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
       } else if (tableName === 'practice_entries') {
         mergedPayload.impression = mergedImpression;
         mergedPayload.rating = mergedRating ? Number(mergedRating) : null;
-        mergedPayload.total_time_ms = mergedTimeText
+        mergedPayload.total_time_ms = mergedTimeText.trim()
           ? parseTimeInputToMs(mergedTimeText)
           : null;
       } else if (tableName === 'set_results') {
-        mergedPayload.impression = mergedImpression;
-        mergedPayload.rating = mergedRating ? Number(mergedRating) : null;
-        mergedPayload.time_ms = mergedTimeText ? parseTimeInputToMs(mergedTimeText) : null;
+        mergedPayload.time_ms = mergedTimeText.trim()
+          ? parseTimeInputToMs(mergedTimeText)
+          : null;
+        if (hasStructuredSets) {
+          const applied = applyStructuredSetMetaToSplits(baseStructuredSplits, mergedSetEdits);
+          mergedPayload.splits = applied.splits;
+          mergedPayload.rating = applied.rating;
+          mergedPayload.impression = applied.impression;
+        } else {
+          mergedPayload.impression = mergedImpression;
+          mergedPayload.rating = mergedRating ? Number(mergedRating) : null;
+        }
       }
 
       await submitMergedConflict(currentItem, mergedPayload, serverRevision);
@@ -294,63 +400,160 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             </div>
           )}
 
-          {(tableName === 'practice_entries' || tableName === 'set_results') && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
+          {(tableName === 'practice_entries' || tableName === 'set_results') &&
+            (hasStructuredSets ? (
+              <div className="space-y-3">
                 <div>
                   <label
                     htmlFor="conflict-merged-time"
                     className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                   >
-                    {tableName === 'practice_entries' ? '合計時間' : 'タイム'}（例 1:23.45）
+                    代表タイム（任意・例 31.45）
                   </label>
                   <input
                     id="conflict-merged-time"
                     type="text"
                     value={mergedTimeText}
                     onChange={(e) => setMergedTimeText(e.target.value)}
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    placeholder="未入力"
+                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
                   />
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    セット別の評価・メモ
+                  </div>
+                  {mergedSetEdits.map((s) => (
+                    <div
+                      key={s.setNumber}
+                      className="rounded-xl border border-slate-200 bg-white p-3 dark:border-[#2a4266] dark:bg-[#0e1b2e] space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#0b1f3a] dark:text-slate-100">
+                          Set {s.setNumber} ({s.repCount}本)
+                        </span>
+                        <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                          {s.repSummary}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                          <label
+                            htmlFor={`conflict-set-${s.setNumber}-rating`}
+                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                          >
+                            Set {s.setNumber} 評価 (1〜5)
+                          </label>
+                          <select
+                            id={`conflict-set-${s.setNumber}-rating`}
+                            value={s.rating}
+                            onChange={(e) => {
+                              const nextRating = e.target.value;
+                              setMergedSetEdits((prev) =>
+                                prev.map((item) =>
+                                  item.setNumber === s.setNumber
+                                    ? { ...item, rating: nextRating }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#07111e] dark:text-slate-100"
+                          >
+                            <option value="">未選択</option>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`conflict-set-${s.setNumber}-memo`}
+                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                          >
+                            Set {s.setNumber} メモ
+                          </label>
+                          <input
+                            id={`conflict-set-${s.setNumber}-memo`}
+                            type="text"
+                            value={s.impression}
+                            onChange={(e) => {
+                              const nextImp = e.target.value;
+                              setMergedSetEdits((prev) =>
+                                prev.map((item) =>
+                                  item.setNumber === s.setNumber
+                                    ? { ...item, impression: nextImp }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#07111e] dark:text-slate-100"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="conflict-merged-time"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      {tableName === 'practice_entries' ? '合計時間' : 'タイム'}（例 1:23.45）
+                    </label>
+                    <input
+                      id="conflict-merged-time"
+                      type="text"
+                      value={mergedTimeText}
+                      onChange={(e) => setMergedTimeText(e.target.value)}
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="conflict-merged-rating"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      評価 (1〜5)
+                    </label>
+                    <select
+                      id="conflict-merged-rating"
+                      value={mergedRating}
+                      onChange={(e) => setMergedRating(e.target.value)}
+                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    >
+                      <option value="">未評価</option>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <div>
                   <label
-                    htmlFor="conflict-merged-rating"
+                    htmlFor="conflict-merged-impression"
                     className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                   >
-                    評価 (1〜5)
+                    感想・メモ
                   </label>
-                  <select
-                    id="conflict-merged-rating"
-                    value={mergedRating}
-                    onChange={(e) => setMergedRating(e.target.value)}
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
-                  >
-                    <option value="">未評価</option>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
+                  <textarea
+                    id="conflict-merged-impression"
+                    rows={2}
+                    value={mergedImpression}
+                    onChange={(e) => setMergedImpression(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                  />
                 </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="conflict-merged-impression"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
-                  感想・メモ
-                </label>
-                <textarea
-                  id="conflict-merged-impression"
-                  rows={2}
-                  value={mergedImpression}
-                  onChange={(e) => setMergedImpression(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
-                />
-              </div>
-            </>
-          )}
+              </>
+            ))}
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

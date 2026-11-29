@@ -4,27 +4,17 @@ import { Archive, CheckCircle2, Edit3, Eye, EyeOff, Printer } from 'lucide-react
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { getRecordSyncState } from '../../lib/outboxOverlay';
-import type { MenuStatusHistoryRow } from '../../types/database';
-import { formatIsoToJstDate, formatIsoToJstDateTime } from '../../utils/dateJst';
+import { formatIsoToJstDate } from '../../utils/dateJst';
 import {
   calculateMenuMetrics,
+  computeMenuCircleInterval,
   computeRowDistance,
   deriveMenuStatus,
+  formatCircleDurationLabel,
   formatDistanceM,
   formatMenuStatusLabel,
 } from '../../utils/swimCalculations';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
-
-function formatStateSnapshot(isShared: boolean, isArchived: boolean): string {
-  if (isArchived) return 'アーカイブ';
-  return isShared ? '共有中' : '非共有';
-}
-
-function formatStatusTransition(h: MenuStatusHistoryRow): string {
-  const before = formatStateSnapshot(h.old_is_shared, h.old_is_archived);
-  const after = formatStateSnapshot(h.new_is_shared, h.new_is_archived);
-  return `${before} → ${after}`;
-}
 
 export const MenuDetailPrintPage: React.FC = () => {
   const { menuId } = useParams<{ menuId: string }>();
@@ -59,16 +49,6 @@ export const MenuDetailPrintPage: React.FC = () => {
     return versions.find((v) => v.id === selectedVersionId) ?? versions[0];
   }, [versions, selectedVersionId]);
 
-  const statusHistory = useMemo(
-    () =>
-      isCoach
-        ? dataset.menu_status_history
-            .filter((h) => h.menu_id === menuId)
-            .sort((a, b) => b.changed_at.localeCompare(a.changed_at))
-        : [],
-    [isCoach, dataset.menu_status_history, menuId]
-  );
-
   const syncInfo = useMemo(
     () =>
       menu
@@ -101,6 +81,7 @@ export const MenuDetailPrintPage: React.FC = () => {
 
   const rows = activeVersion.content?.rows ?? [];
   const metrics = calculateMenuMetrics(rows);
+  const circleInterval = computeMenuCircleInterval(rows);
   const status = deriveMenuStatus(menu, dataset.menu_status_history);
 
   return (
@@ -198,7 +179,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
               >
                 <Edit3 className="h-4 w-4" />
-                <span>改訂（新版作成）</span>
+                <span>編集</span>
               </Link>
 
               {!confirmArchive ? (
@@ -267,6 +248,26 @@ export const MenuDetailPrintPage: React.FC = () => {
                 · {b.intensity}: {formatDistanceM(b.distance_m)} ({b.percentage}%)
               </span>
             ))}
+          </div>
+
+          <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#07111e]/70">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                サークル基準の予定時間
+              </span>
+              <span className="font-mono-num text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+                {circleInterval.totalIntervalMs != null
+                  ? `${formatCircleDurationLabel(circleInterval.totalIntervalMs)}${
+                      circleInterval.hasCircleForAll ? '' : '（一部未設定行を除く）'
+                    }`
+                  : circleInterval.summaryText}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              {circleInterval.totalIntervalMs != null
+                ? '※ 各行の「サークル時間 × 本数 × セット数」の合計です（実際の泳速や休憩時間の実数値ではありません）。'
+                : '※ サークルが未設定のため算出できません（根拠のない推定時間は表示しません）。'}
+            </p>
           </div>
         </header>
 
@@ -381,27 +382,6 @@ export const MenuDetailPrintPage: React.FC = () => {
           </table>
         </div>
       </article>
-
-      {/* Coach-only Status History */}
-      {isCoach && statusHistory.length > 0 && (
-        <section className="no-print rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-2">
-          <h2 className="text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
-            共有状態の変更履歴（コーチのみ）
-          </h2>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-            {statusHistory.map((h) => (
-              <div key={h.id} className="py-2 flex items-center justify-between gap-2">
-                <span className="font-medium text-slate-700 dark:text-slate-300">
-                  {formatStatusTransition(h)}
-                </span>
-                <span className="font-mono-num text-slate-500 dark:text-slate-400">
-                  {formatIsoToJstDateTime(h.changed_at)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 };

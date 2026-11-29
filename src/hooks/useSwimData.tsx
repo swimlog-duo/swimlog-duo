@@ -108,6 +108,8 @@ interface SwimDataContextValue {
   }) => Promise<string>;
   savePracticeLogBatch: (params: {
     existingDayId: string | null;
+    existingDayRevision?: number;
+    existingDayNoteChanged?: boolean;
     practice_date: string;
     day_note: string;
     menu_version_id: string;
@@ -123,6 +125,36 @@ interface SwimDataContextValue {
       impression: string;
     }>;
   }) => Promise<string>;
+  updatePracticeLogBatch: (params: {
+    dayId: string;
+    dayPatch?: {
+      expectedRevision: number;
+      practice_date?: string;
+      note?: string;
+    };
+    entryId: string;
+    entryPatch?: {
+      expectedRevision: number;
+      total_time_ms?: number | null;
+      rating?: number | null;
+      impression?: string;
+    };
+    setUpdates: Array<{
+      id: string;
+      expectedRevision: number;
+      time_ms: number | null;
+      splits: SplitRecord[];
+      rating: number | null;
+      impression: string;
+    }>;
+    setInserts: Array<{
+      row_id: string;
+      time_ms: number | null;
+      splits: SplitRecord[];
+      rating: number | null;
+      impression: string;
+    }>;
+  }) => Promise<void>;
   // Shared update actions (with expected_revision)
   updatePracticeDay: (
     id: string,
@@ -719,7 +751,7 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       shareAfter: boolean;
     }) => {
       if (!session || session.role !== 'coach') {
-        throw new Error('メニュー改訂はコーチアカウントのみ実行できます。');
+        throw new Error('メニュー編集はコーチアカウントのみ実行できます。');
       }
       const strictContent: MenuContentJson = { rows };
       const check = validateMenuVersionInput(title, strictContent.rows);
@@ -927,6 +959,8 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const savePracticeLogBatch = useCallback(
     async (params: {
       existingDayId: string | null;
+      existingDayRevision?: number;
+      existingDayNoteChanged?: boolean;
       practice_date: string;
       day_note: string;
       menu_version_id: string;
@@ -960,6 +994,24 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           expected_revision: null,
           payload: {
             practice_date: params.practice_date,
+            note: params.day_note,
+          },
+          status: 'pending',
+          retry_count: 0,
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        });
+      } else if (params.existingDayNoteChanged && params.existingDayRevision != null) {
+        batch.push({
+          queue_id: createUuid(),
+          owner_user_id: session.userId,
+          owner_role: 'athlete',
+          table_name: 'practice_days',
+          client_temp_id: dayId,
+          operation: 'update',
+          expected_revision: params.existingDayRevision,
+          payload: {
             note: params.day_note,
           },
           status: 'pending',
@@ -1021,6 +1073,151 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       await enqueueAndApply(batch);
       return dayId;
+    },
+    [session, enqueueAndApply]
+  );
+
+  const updatePracticeLogBatch = useCallback(
+    async (params: {
+      dayId: string;
+      dayPatch?: {
+        expectedRevision: number;
+        practice_date?: string;
+        note?: string;
+      };
+      entryId: string;
+      entryPatch?: {
+        expectedRevision: number;
+        total_time_ms?: number | null;
+        rating?: number | null;
+        impression?: string;
+      };
+      setUpdates: Array<{
+        id: string;
+        expectedRevision: number;
+        time_ms: number | null;
+        splits: SplitRecord[];
+        rating: number | null;
+        impression: string;
+      }>;
+      setInserts: Array<{
+        row_id: string;
+        time_ms: number | null;
+        splits: SplitRecord[];
+        rating: number | null;
+        impression: string;
+      }>;
+    }) => {
+      if (!session || session.role !== 'athlete') {
+        throw new Error('練習記録の編集は選手アカウントのみ操作できます。');
+      }
+      const now = new Date().toISOString();
+      const batch: OutboxItem[] = [];
+
+      if (params.dayPatch) {
+        const payload: Record<string, unknown> = {};
+        if (params.dayPatch.practice_date !== undefined) {
+          payload.practice_date = params.dayPatch.practice_date;
+        }
+        if (params.dayPatch.note !== undefined) {
+          payload.note = params.dayPatch.note;
+        }
+        batch.push({
+          queue_id: createUuid(),
+          owner_user_id: session.userId,
+          owner_role: session.role,
+          table_name: 'practice_days',
+          client_temp_id: params.dayId,
+          operation: 'update',
+          expected_revision: params.dayPatch.expectedRevision,
+          payload,
+          status: 'pending',
+          retry_count: 0,
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        });
+      }
+
+      if (params.entryPatch) {
+        const payload: Record<string, unknown> = {};
+        if (params.entryPatch.total_time_ms !== undefined) {
+          payload.total_time_ms = params.entryPatch.total_time_ms;
+        }
+        if (params.entryPatch.rating !== undefined) {
+          payload.rating = params.entryPatch.rating;
+        }
+        if (params.entryPatch.impression !== undefined) {
+          payload.impression = params.entryPatch.impression;
+        }
+        batch.push({
+          queue_id: createUuid(),
+          owner_user_id: session.userId,
+          owner_role: session.role,
+          table_name: 'practice_entries',
+          client_temp_id: params.entryId,
+          operation: 'update',
+          expected_revision: params.entryPatch.expectedRevision,
+          payload,
+          status: 'pending',
+          retry_count: 0,
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        });
+      }
+
+      for (const upd of params.setUpdates) {
+        batch.push({
+          queue_id: createUuid(),
+          owner_user_id: session.userId,
+          owner_role: session.role,
+          table_name: 'set_results',
+          client_temp_id: upd.id,
+          operation: 'update',
+          expected_revision: upd.expectedRevision,
+          payload: {
+            time_ms: upd.time_ms,
+            splits: upd.splits,
+            rating: upd.rating,
+            impression: upd.impression,
+          },
+          status: 'pending',
+          retry_count: 0,
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        });
+      }
+
+      for (const ins of params.setInserts) {
+        batch.push({
+          queue_id: createUuid(),
+          owner_user_id: session.userId,
+          owner_role: 'athlete',
+          table_name: 'set_results',
+          client_temp_id: createUuid(),
+          operation: 'insert',
+          expected_revision: null,
+          payload: {
+            entry_id: params.entryId,
+            row_id: ins.row_id,
+            time_ms: ins.time_ms,
+            splits: ins.splits,
+            rating: ins.rating,
+            impression: ins.impression,
+          },
+          status: 'pending',
+          retry_count: 0,
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        });
+      }
+
+      if (batch.length > 0) {
+        await enqueueAndApply(batch);
+      }
     },
     [session, enqueueAndApply]
   );
@@ -1296,6 +1493,7 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       createPracticeEntry,
       createSetResult,
       savePracticeLogBatch,
+      updatePracticeLogBatch,
       updatePracticeDay,
       updatePracticeEntry,
       updateSetResult,
@@ -1335,6 +1533,7 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       createPracticeEntry,
       createSetResult,
       savePracticeLogBatch,
+      updatePracticeLogBatch,
       updatePracticeDay,
       updatePracticeEntry,
       updateSetResult,

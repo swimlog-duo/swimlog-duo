@@ -53,7 +53,7 @@ function formatOutboxOpLabel(op: OutboxItem['operation']): string {
     case 'update':
       return '更新';
     case 'revise_menu_version':
-      return '改訂版作成';
+      return 'メニュー編集';
     default:
       return '変更';
   }
