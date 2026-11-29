@@ -158,7 +158,7 @@ export const AnalyticsPage: React.FC = () => {
                 key={r}
                 type="button"
                 onClick={() => setTimeRange(r)}
-                className={`min-h-[36px] px-3 text-xs font-semibold rounded-lg transition-colors ${
+                className={`min-h-[40px] min-w-[40px] px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center ${
                   active
                     ? 'bg-[#0077b6] text-white shadow-sm dark:bg-[#38bdf8] dark:text-[#0b1f3a]'
                     : 'text-slate-600 hover:text-[#0b1f3a] dark:text-slate-300 dark:hover:text-slate-100'

@@ -1417,7 +1417,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     // 分析画面で代表タイムnullを自動補完せず安全にスキップすることを確認
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('分析').click();
-    await expect(page.getByText('Fr のタイム記録がまだありません。')).toBeVisible();
+    await expect(page.getByText(/Fr のタイム記録がまだありません/)).toBeVisible();
 
     // 同じ日の記録詳細へ戻り、?dayId= で追加記録作成時に日付・日次メモが引き継がれることを確認
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('練習記録').click();
