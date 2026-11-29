@@ -216,3 +216,84 @@ export function parseTimeInputToMs(input: string): number | null {
 export function formatDistanceM(distanceM: number): string {
   return `${distanceM.toLocaleString()}m`;
 }
+
+export function formatCircleInput(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (trimmed.includes(':')) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return trimmed;
+  if (digits.length >= 3) {
+    const minStr = digits.slice(0, -2);
+    const secStr = digits.slice(-2);
+    return `${minStr}:${secStr}`;
+  }
+  if (digits.length === 2) {
+    return `0:${digits}`;
+  }
+  return `0:0${digits}`;
+}
+
+export function parseCircleToSeconds(circleStr: string): number | null {
+  const trimmed = circleStr.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes(':')) {
+    const parts = trimmed.split(':');
+    if (parts.length !== 2) return null;
+    const mins = Number(parts[0]);
+    const secs = Number(parts[1]);
+    if (!Number.isFinite(mins) || !Number.isFinite(secs) || mins < 0 || secs < 0 || secs >= 60) {
+      return null;
+    }
+    return mins * 60 + secs;
+  }
+  const secs = Number(trimmed);
+  if (!Number.isFinite(secs) || secs < 0) return null;
+  return secs;
+}
+
+export interface CircleIntervalResult {
+  totalIntervalMs: number | null;
+  hasCircleForAll: boolean;
+  summaryText: string;
+}
+
+export function computeMenuCircleInterval(rows: MenuItemRow[]): CircleIntervalResult {
+  let totalMs = 0;
+  let executableCount = 0;
+  let rowsWithCircleCount = 0;
+
+  for (const row of rows) {
+    if (row.is_group_header) continue;
+    const dist = Number.isFinite(row.distance_m) ? Math.max(0, row.distance_m) : 0;
+    const reps = Number.isFinite(row.reps) ? Math.max(0, row.reps) : 0;
+    const sets = Number.isFinite(row.sets) ? Math.max(0, row.sets) : 0;
+    const totalM = dist * reps * sets;
+    if (totalM <= 0) continue;
+
+    executableCount += 1;
+    const sec = parseCircleToSeconds(row.circle);
+    if (sec != null && sec > 0) {
+      rowsWithCircleCount += 1;
+      totalMs += reps * sets * sec * 1000;
+    }
+  }
+
+  if (executableCount === 0) {
+    return { totalIntervalMs: null, hasCircleForAll: false, summaryText: '算出対象なし' };
+  }
+
+  if (rowsWithCircleCount === 0) {
+    return { totalIntervalMs: null, hasCircleForAll: false, summaryText: '算出できません（サークル未設定）' };
+  }
+
+  const hasCircleForAll = rowsWithCircleCount === executableCount;
+  const prefix = hasCircleForAll ? '' : 'サークル基準目安（一部未設定）: ';
+  return {
+    totalIntervalMs: totalMs,
+    hasCircleForAll,
+    summaryText: `${prefix}${formatTimeMs(totalMs)}`,
+  };
+}
+
+

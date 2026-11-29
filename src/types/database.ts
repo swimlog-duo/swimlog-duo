@@ -149,7 +149,7 @@ export interface MenuItemRow {
   reps: number;
   sets: number;
   circle: string;
-  hr: number | null;
+  hr: string | number | null;
   instruction: string;
   free_text: string;
   is_group_header?: boolean;

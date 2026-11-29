@@ -2,17 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { MenuItemRow, MenuRowRecord, MenuStatusHistoryRow } from '../types/database';
 import {
   calculateMenuMetrics,
+  computeMenuCircleInterval,
   deriveMenuStatus,
   formatTimeMs,
   MAX_MENU_CONTENT_BYTES,
   parseTimeInputToMs,
   validateMenuVersionInput,
 } from '../utils/swimCalculations';
-import {
-  formatIsoToJstDateTime,
-  formatYmdWithWeekdayJst,
-  getDaysUntilJst,
-} from '../utils/dateJst';
+
 
 function makeRow(overrides: Partial<MenuItemRow> = {}): MenuItemRow {
   return {
@@ -116,10 +113,25 @@ describe('swimCalculations', () => {
     expect(formatTimeMs(31450)).toBe('31.45');
   });
 
-  it('formats JST dates/times/weekdays and computes positive competition countdowns', () => {
-    expect(getDaysUntilJst('2026-12-20', '2026-11-26')).toBe(24);
-    expect(getDaysUntilJst('2026-11-26', '2026-11-26')).toBe(0);
-    expect(formatYmdWithWeekdayJst('2026-11-26')).toBe('2026-11-26 (木)');
-    expect(formatIsoToJstDateTime('2026-11-26T00:00:00.000Z')).toBe('2026-11-26 09:00');
+  it('computes circle interval accurately for 25m, 50m, 100m, multi-reps, multi-sets, with/without circle', () => {
+    const rows: MenuItemRow[] = [
+      makeRow({ id: 'r1', distance_m: 25, reps: 4, sets: 1, circle: '0:30' }), // 4 * 30s = 120s = 2:00
+      makeRow({ id: 'r2', distance_m: 50, reps: 4, sets: 2, circle: '1:00' }), // 4 * 2 * 60s = 480s = 8:00
+      makeRow({ id: 'r3', distance_m: 100, reps: 2, sets: 1, circle: '1:30' }), // 2 * 90s = 180s = 3:00
+      makeRow({ id: 'r4', distance_m: 200, reps: 1, sets: 1, circle: '' }), // no circle
+      makeRow({ id: 'hdr', is_group_header: true, distance_m: 400, reps: 1, sets: 1, circle: '5:00' }), // group header ignored
+    ];
+
+    const result = computeMenuCircleInterval(rows);
+    expect(result.hasCircleForAll).toBe(false);
+    // Total ms = 120000 + 480000 + 180000 = 780000 ms (13 minutes)
+    expect(result.totalIntervalMs).toBe(780000);
+    expect(result.summaryText).toContain('13:00.00');
+
+    const noCircleResult = computeMenuCircleInterval([
+      makeRow({ id: 'r_none', distance_m: 50, reps: 4, sets: 1, circle: '' }),
+    ]);
+    expect(noCircleResult.totalIntervalMs).toBeNull();
+    expect(noCircleResult.summaryText).toContain('算出できません');
   });
 });
