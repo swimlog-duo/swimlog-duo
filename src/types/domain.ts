@@ -1,5 +1,7 @@
 import type {
+  CoachAthletePairRow,
   CoachCommentRow,
+  CompetitionRowRecord,
   IntensityLevel,
   MenuRowRecord,
   MenuStatusHistoryRow,
@@ -30,7 +32,8 @@ export type SyncTableName =
   | 'practice_days'
   | 'practice_entries'
   | 'set_results'
-  | 'coach_comments';
+  | 'coach_comments'
+  | 'competitions';
 
 export type OutboxOperation =
   | 'insert'
@@ -77,8 +80,32 @@ export interface LocalCompetitionGoal {
   id: string;
   name: string;
   event_date: string; // YYYY-MM-DD
+  end_date?: string; // YYYY-MM-DD
   note: string;
 }
+
+export interface CompetitionViewItem extends LocalCompetitionGoal {
+  pair_id?: string;
+  revision?: number;
+  created_by?: string;
+  updated_by?: string | null;
+  syncState?: 'synced' | 'pending' | 'syncing' | 'error' | 'conflict';
+  syncError?: string | null;
+}
+
+export interface ActiveInvitationInfo {
+  id: string;
+  expires_at: string;
+  code: string | null;
+}
+
+export interface LocalCompMigrationEntry {
+  targetId: string;
+  confirmedAt: string | null;
+}
+
+// Keyed by pair_id -> localCompId -> migration entry
+export type CompetitionMigrationMap = Record<string, Record<string, LocalCompMigrationEntry>>;
 
 export interface LocalTemplateMeta {
   menu_id: string;
@@ -96,6 +123,8 @@ export interface AppDatasetSnapshot {
   set_results: SetResultRow[];
   record_history: RecordHistoryRow[];
   coach_comments: CoachCommentRow[];
+  competitions: CompetitionRowRecord[];
+  active_pair: CoachAthletePairRow | null;
   last_synced_at: string | null;
 }
 

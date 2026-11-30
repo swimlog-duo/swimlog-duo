@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   CoachCommentRow,
+  CompetitionRowRecord,
   MenuContentJson,
   MenuRowRecord,
   MenuVersionRowRecord,
@@ -29,10 +30,12 @@ import {
 } from './offlineDb';
 import { applyOutboxOverlayToDataset, replaceOrAppendById } from './outboxOverlay';
 import {
+  fetchActivePairFromServer,
   fetchAllDatasetFromServer,
   fetchExistingRecordById,
   fetchSingleRecordForConflict,
   insertCoachCommentOnServer,
+  insertCompetitionOnServer,
   insertMenuOnServer,
   insertMenuVersionOnServer,
   insertPracticeDayOnServer,
@@ -40,6 +43,7 @@ import {
   insertSetResultOnServer,
   parseSupabaseError,
   reviseMenuVersionOnServer,
+  updateCompetitionOnServer,
   updateMenuStatusOnServer,
   updatePracticeDayOnServer,
   updatePracticeEntryOnServer,
@@ -309,6 +313,25 @@ export function verifyPersistedInsertMatches(
       serverRow.body === expectedBody
     );
   }
+  if (item.table_name === 'competitions') {
+    const expectedEndDate =
+      typeof resolvedPayload.end_date === 'string' && resolvedPayload.end_date
+        ? resolvedPayload.end_date
+        : null;
+    const expectedName = String(resolvedPayload.name ?? '').trim();
+    const expectedNote = String(resolvedPayload.note ?? '').trim();
+    const expectedDeleted = Boolean(resolvedPayload.is_deleted ?? false);
+    return (
+      serverRow.created_by === userId &&
+      String(serverRow.pair_id ?? '') === String(resolvedPayload.pair_id ?? '') &&
+      typeof serverRow.name === 'string' &&
+      serverRow.name.trim() === expectedName &&
+      String(serverRow.event_date ?? '') === String(resolvedPayload.event_date ?? '') &&
+      valuesEqual(serverRow.end_date ?? null, expectedEndDate) &&
+      String(serverRow.note ?? '') === expectedNote &&
+      Boolean(serverRow.is_deleted) === expectedDeleted
+    );
+  }
   return false;
 }
 
@@ -358,6 +381,14 @@ function applyConfirmedRowToDataset(
         coach_comments: replaceOrAppendById(
           dataset.coach_comments,
           row as unknown as CoachCommentRow
+        ),
+      };
+    case 'competitions':
+      return {
+        ...dataset,
+        competitions: replaceOrAppendById(
+          dataset.competitions ?? [],
+          row as unknown as CompetitionRowRecord
         ),
       };
   }
@@ -1214,6 +1245,76 @@ export async function runSyncForAccount(params: {
             pendingDatasetUpdate = (ds) => ({
               ...ds,
               coach_comments: replaceOrAppendById(ds.coach_comments, created),
+            });
+          } else if (rawItem.table_name === 'competitions' && rawItem.operation === 'insert') {
+            const activePair = await fetchActivePairFromServer(client);
+            if (!activePair || activePair.id !== String(payload.pair_id ?? '')) {
+              throw new Error(
+                'ペア情報が一致しないため大会データの同期を停止しました（端末のデータは保持されています）。'
+              );
+            }
+            const created = await insertCompetitionOnServer(client, {
+              id: rawItem.client_temp_id,
+              pair_id: activePair.id,
+              name: String(payload.name ?? ''),
+              event_date: String(payload.event_date ?? ''),
+              end_date: typeof payload.end_date === 'string' ? payload.end_date : null,
+              note: typeof payload.note === 'string' ? payload.note : '',
+              is_deleted: Boolean(payload.is_deleted ?? false),
+            });
+            if (
+              !verifyPersistedInsertMatches(
+                rawItem,
+                created as unknown as Record<string, unknown>,
+                userId,
+                payload
+              )
+            ) {
+              throw new Error(
+                'サーバー保存後のデータ照合が送信内容と一致しないため同期を停止しました（端末のデータは保持されています）。'
+              );
+            }
+            pendingIdMapping = { tempId: rawItem.client_temp_id, serverId: created.id };
+            pendingDatasetUpdate = (ds) => ({
+              ...ds,
+              competitions: replaceOrAppendById(ds.competitions ?? [], created),
+            });
+          } else if (rawItem.table_name === 'competitions' && rawItem.operation === 'update') {
+            const activePair = await fetchActivePairFromServer(client);
+            const targetComp = (workingDataset.competitions ?? []).find(
+              (c) => c.id === resolvedTargetId
+            );
+            const knownPairId =
+              typeof payload._pair_id === 'string'
+                ? payload._pair_id
+                : targetComp?.pair_id ?? null;
+            if (!activePair || (knownPairId && knownPairId !== activePair.id)) {
+              throw new Error(
+                '別ペアまたは解除済みペアの大会データのため同期を停止しました（端末のデータは保持されています）。'
+              );
+            }
+            const expectedRev = rawItem.expected_revision;
+            if (typeof expectedRev !== 'number') {
+              throw new Error('EXPECTED_REVISION_REQUIRED');
+            }
+            const updated = await updateCompetitionOnServer(client, resolvedTargetId, expectedRev, {
+              name: typeof payload.name === 'string' ? payload.name : undefined,
+              event_date: typeof payload.event_date === 'string' ? payload.event_date : undefined,
+              end_date:
+                typeof payload.end_date === 'string' || payload.end_date === null
+                  ? payload.end_date
+                  : undefined,
+              note: typeof payload.note === 'string' ? payload.note : undefined,
+              is_deleted: typeof payload.is_deleted === 'boolean' ? payload.is_deleted : undefined,
+            });
+            if (updated.pair_id !== activePair.id) {
+              throw new Error(
+                'ペアIDの照合に失敗したため同期を停止しました（端末のデータは保持されています）。'
+              );
+            }
+            pendingDatasetUpdate = (ds) => ({
+              ...ds,
+              competitions: (ds.competitions ?? []).map((c) => (c.id === updated.id ? updated : c)),
             });
           }
 

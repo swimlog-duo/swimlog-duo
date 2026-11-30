@@ -1,4 +1,5 @@
 import type {
+  CompetitionRowRecord,
   MenuContentJson,
   PracticeDayRow,
   PracticeEntryRow,
@@ -189,6 +190,36 @@ export function applyOutboxOverlayToDataset(
           created_at: item.created_at,
         }),
       };
+    } else if (item.table_name === 'competitions') {
+      const currentComps = next.competitions ?? [];
+      if (item.operation === 'insert') {
+        const tempRow: CompetitionRowRecord = {
+          id: resolvedId,
+          pair_id: String(item.payload.pair_id ?? ''),
+          name: String(item.payload.name ?? ''),
+          event_date: String(item.payload.event_date ?? ''),
+          end_date: typeof item.payload.end_date === 'string' ? item.payload.end_date : null,
+          note: String(item.payload.note ?? ''),
+          is_deleted: Boolean(item.payload.is_deleted ?? false),
+          revision: 1,
+          expected_revision: null,
+          created_by: item.owner_user_id,
+          created_at: item.created_at,
+          updated_by: item.owner_user_id,
+          updated_at: item.updated_at,
+        };
+        next = {
+          ...next,
+          competitions: replaceOrAppendById(currentComps, tempRow),
+        };
+      } else if (item.operation === 'update') {
+        next = {
+          ...next,
+          competitions: currentComps.map((c) =>
+            c.id === resolvedId ? { ...c, ...item.payload } : c
+          ),
+        };
+      }
     }
   }
 
@@ -307,6 +338,7 @@ const VALID_TABLES = new Set([
   'practice_entries',
   'set_results',
   'coach_comments',
+  'competitions',
 ]);
 
 const VALID_OPS = new Set(['insert', 'update', 'revise_menu_version']);
@@ -414,6 +446,15 @@ export function validateBackupBundleStructure(
         !/^\d{4}-\d{2}-\d{2}$/.test(c.event_date)
       ) {
         return { ok: false, error: '大会予定データ内の必須項目が不足または破損しています。' };
+      }
+      if (c.end_date !== undefined) {
+        if (
+          typeof c.end_date !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(c.end_date) ||
+          c.end_date < c.event_date
+        ) {
+          return { ok: false, error: '大会予定データ内の終了日形式が不正か、開始日より前です。' };
+        }
       }
     }
   }

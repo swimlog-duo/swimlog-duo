@@ -574,12 +574,16 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
     await expect(page.getByRole('heading', { name: '設定', exact: true })).toBeVisible();
 
-    // Register local competition via explicit labels
+    // Register local competition via explicit labels (multi-day)
     await page.getByLabel('大会名（必須）').fill('冬季チャンピオンシップ');
-    await page.getByLabel('大会開催日（必須）').fill('2026-12-20');
+    await page.getByLabel('大会開始日（必須）').fill('2026-12-20');
+    const endDateInput = page.getByLabel('大会終了日（必須）');
+    await expect(endDateInput).toHaveAttribute('min', '2026-12-20');
+    await endDateInput.fill('2026-12-21');
     await page.getByLabel('目標メモ（任意）').fill('100m Fr ベスト更新');
     await page.getByRole('button', { name: '追加' }).click();
     await expect(page.getByText('冬季チャンピオンシップ')).toBeVisible();
+    await expect(page.getByText(/2026-12-20 〜 2026-12-21/)).toBeVisible();
 
     // Update display name in Settings
     const settingsNameInput = page.locator('#settings-display-name');
@@ -1746,5 +1750,283 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     await assertCleanRuntime(consoleErrors, pageErrors, context);
   });
+
+  test('18. 招待コードペアリング・既存ローカル大会の無損失移行・双方向共有編集削除', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // 1. コーチが未ペア状態で事前大会を登録
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    await expect(page.getByText('この端末のみ（ペアリング後に自動共有）')).toBeVisible();
+
+    await page.locator('#comp-name-input').fill('コーチ事前大会');
+    await page.locator('#comp-start-date-input').fill('2027-05-01');
+    await page.locator('#comp-end-date-input').fill('2027-05-02');
+    await page.locator('#comp-note-input').fill('コーチ事前メモ');
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect(page.getByText('コーチ事前大会')).toBeVisible();
+
+    // 2. 招待コード発行 -> DBにはハッシュのみ保存され平文コード列を持たない
+    await page.getByRole('button', { name: '招待コードを発行' }).click();
+    const codeLocator = page.getByTestId('active-invite-code');
+    await expect(codeLocator).toBeVisible();
+    const firstCode = (await codeLocator.textContent())?.trim() ?? '';
+    expect(firstCode).toMatch(/^[A-Z2-9]{8}$/);
+    expect(mock.state.pair_invitations).toHaveLength(1);
+    expect(mock.state.pair_invitations[0].code_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect('code' in mock.state.pair_invitations[0]).toBe(false);
+
+    // 3. 再発行 -> 新しいコードが有効になり、画面崩れがないこと
+    await page.getByRole('button', { name: 'コードを再発行' }).click();
+    await expect
+      .poll(async () => (await codeLocator.textContent())?.trim() ?? '')
+      .not.toBe(firstCode);
+    const activeInviteCode = (await codeLocator.textContent())?.trim() ?? '';
+    expect(activeInviteCode).toMatch(/^[A-Z2-9]{8}$/);
+    expect(mock.state.pair_invitations).toHaveLength(2);
+    expect(new Date(mock.state.pair_invitations[0].expires_at).getTime()).toBe(0);
+    await auditScreen(page, '18_CoachSettings_Pairing_Mobile', '18-coach-settings-pairing.png');
+
+    // 4. 選手枠へログインし、未ペア状態で選手事前大会を登録してから招待コードでペアリング
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+
+    await page.locator('#comp-name-input').fill('選手事前大会');
+    await page.locator('#comp-start-date-input').fill('2027-04-10');
+    await page.locator('#comp-end-date-input').fill('2027-04-11');
+    await page.locator('#comp-note-input').fill('選手事前メモ');
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect(page.getByText('選手事前大会')).toBeVisible();
+
+    await page.locator('#pair-invite-code-input').fill(activeInviteCode);
+    await page.getByRole('button', { name: 'ペアリングする' }).click();
+    await expect(page.getByText('ペアリング中')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('佐藤 コーチ', { exact: true })).toBeVisible();
+    await expect(page.getByText('ペア共有中（コーチ・選手双方が編集可能）')).toBeVisible();
+
+    await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(1);
+    expect(mock.state.competitions[0].name).toBe('選手事前大会');
+
+    // 5. コーチ枠へ切替 -> 同期でコーチ事前大会も移行され、双方が同じ2大会を確認できる
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await expect(page.getByText('ペアリング中')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('田中 太郎', { exact: true })).toBeVisible();
+    await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(2);
+    await expect(page.getByText('選手事前大会')).toBeVisible();
+    await expect(page.getByText('コーチ事前大会')).toBeVisible();
+
+    // 6. コーチ側で最短日程の「共有テスト大会」を追加し、選手側のホーム・分析・設定に反映
+    await page.locator('#comp-name-input').fill('共有テスト大会');
+    await page.locator('#comp-start-date-input').fill('2027-03-10');
+    await page.locator('#comp-end-date-input').fill('2027-03-11');
+    await page.locator('#comp-note-input').fill('自己ベスト狙い');
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(3);
+
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await expect(page.getByText('共有テスト大会')).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await expect(page.getByText('次の大会まで')).toBeVisible();
+    await expect(page.getByText('共有テスト大会')).toBeVisible();
+    await auditScreen(page, '18_AthleteHome_SharedComp_Mobile', '18-athlete-home-shared-comp.png');
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('分析').click();
+    await expect(page.getByText('共有テスト大会')).toBeVisible();
+    await expect(page.getByText('2027-03-10 〜 2027-03-11')).toBeVisible();
+
+    // 7. 選手側でインライン編集 -> コーチ側同期で反映
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    const sharedRow = page
+      .locator('div.py-2\\.5')
+      .filter({ hasText: '共有テスト大会' })
+      .first();
+    await sharedRow.getByRole('button', { name: '大会を編集' }).click();
+    await page.locator('input[id^="edit-comp-name-"]').first().fill('共有テスト大会（選手編集）');
+    await page.getByRole('button', { name: '変更を保存' }).click();
+    await expect
+      .poll(
+        () => mock.state.competitions.some((c) => c.name === '共有テスト大会（選手編集）'),
+        { timeout: 10_000 }
+      )
+      .toBe(true);
+
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await expect(page.getByText('共有テスト大会（選手編集）')).toBeVisible({ timeout: 10_000 });
+
+    // 8. コーチ側で1件削除（論理削除）-> 選手側でも非表示になりDBにはis_deleted=trueで残る
+    const coachPreRow = page
+      .locator('div.py-2\\.5')
+      .filter({ hasText: 'コーチ事前大会' })
+      .first();
+    await coachPreRow.getByRole('button', { name: '大会を削除' }).click();
+    await expect(page.getByText('コーチ事前大会')).toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          mock.state.competitions.find((c) => c.name === 'コーチ事前大会')?.is_deleted === true,
+        { timeout: 10_000 }
+      )
+      .toBe(true);
+
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await expect(page.getByText('共有テスト大会（選手編集）')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('コーチ事前大会')).toHaveCount(0);
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
+
+  test('19. 大会共有：オフライン登録/編集・リロード保持・競合解決・ペア解除とデータ保護', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // ペアリング＋基準共有大会を作成
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    await page.getByRole('button', { name: '招待コードを発行' }).click();
+    const inviteCode = ((await page.getByTestId('active-invite-code').textContent()) ?? '').trim();
+
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    await page.locator('#pair-invite-code-input').fill(inviteCode);
+    await page.getByRole('button', { name: 'ペアリングする' }).click();
+    await expect(page.getByText('ペアリング中')).toBeVisible({ timeout: 10_000 });
+
+    await page.locator('#comp-name-input').fill('基準共有大会');
+    await page.locator('#comp-start-date-input').fill('2027-07-01');
+    await page.locator('#comp-end-date-input').fill('2027-07-02');
+    await page.locator('#comp-note-input').fill('初期メモ');
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText('基準共有大会')).toBeVisible();
+    await expect(page.getByText('未送信データはありません')).toBeVisible({ timeout: 10_000 });
+    const sharedCompId = String(mock.state.competitions[0].id);
+
+    // オフラインにして大会を新規追加＆既存大会を編集
+    mock.offlineBlocked = true;
+    await page.evaluate(() => {
+      window.sessionStorage.setItem('__E2E_OFFLINE', '1');
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => false,
+      });
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    await page.locator('#comp-name-input').fill('オフライン追加大会');
+    await page.locator('#comp-start-date-input').fill('2027-08-01');
+    await page.locator('#comp-end-date-input').fill('2027-08-02');
+    await page.locator('#comp-note-input').fill('オフラインメモ');
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect(page.getByText('オフライン追加大会')).toBeVisible();
+
+    const baseRow = page
+      .locator('div.py-2\\.5')
+      .filter({ hasText: '基準共有大会' })
+      .first();
+    await baseRow.getByRole('button', { name: '大会を編集' }).click();
+    await page
+      .locator(`#edit-comp-name-${sharedCompId}`)
+      .fill('基準共有大会（選手オフライン編集）');
+    await page.getByRole('button', { name: '変更を保存' }).click();
+
+    await expect(page.getByText('同期待ち')).toHaveCount(2);
+
+    // オフラインのままリロードしてもIndexedDBから維持される
+    await page.reload();
+    await expect(page.getByText('オフライン追加大会')).toBeVisible();
+    await expect(page.getByText('基準共有大会（選手オフライン編集）')).toBeVisible();
+
+    // サーバー側で先に基準共有大会のrevisionを進める（コーチ先行更新）
+    const srvComp = mock.state.competitions[0];
+    const prevSnapshot = { ...srvComp };
+    srvComp.name = '基準共有大会（コーチ先勝更新）';
+    srvComp.revision = Number(srvComp.revision ?? 1) + 1;
+    srvComp.updated_at = new Date().toISOString();
+    mock.state.competition_history.push({
+      id: '99999999-9999-4999-8999-999999999992',
+      competition_id: sharedCompId,
+      pair_id: srvComp.pair_id,
+      revision: srvComp.revision,
+      old_data: prevSnapshot,
+      changed_by: '11111111-1111-4111-8111-111111111111',
+      changed_at: new Date().toISOString(),
+    });
+
+    // 再接続：新規追加分は自動同期され、基準共有大会は競合モーダルで解決
+    mock.offlineBlocked = false;
+    await page.evaluate(() => {
+      window.sessionStorage.removeItem('__E2E_OFFLINE');
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        get: () => true,
+      });
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(2);
+    await expect(page.getByText(/同じ記録への変更が重なりました/)).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: '競合解決' }).click();
+
+    const conflictDialog = page.getByRole('dialog', { name: '変更の競合を解決' });
+    await expect(conflictDialog).toBeVisible();
+    await expect(conflictDialog.getByText('対象: 大会予定（先に保存された変更があります）')).toBeVisible();
+    await expect(conflictDialog.getByText('基準共有大会（コーチ先勝更新）')).toBeVisible();
+    await expect(conflictDialog.getByText('基準共有大会（選手オフライン編集）')).toBeVisible();
+
+    await conflictDialog.locator('#conflict-comp-name').fill('統合大会名');
+    await conflictDialog.locator('#conflict-comp-note').fill('統合メモ');
+    await conflictDialog.getByRole('button', { name: '入力内容で統合して保存' }).click();
+
+    await expect(page.getByText('統合大会名')).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(
+        () => mock.state.competitions.find((c) => c.id === sharedCompId)?.revision,
+        { timeout: 10_000 }
+      )
+      .toBe(3);
+    expect(
+      mock.state.competition_history.some(
+        (h) => h.competition_id === sharedCompId && h.revision === 3
+      )
+    ).toBe(true);
+
+    // ペア解除：ソフト解除されDB上の大会行は保護されたまま、双方UIから共有大会が見えなくなる
+    await page.getByRole('button', { name: 'ペアを解除' }).click();
+    await page.getByRole('button', { name: '解除を確定' }).click();
+    await expect(page.getByText('ペアを解除しました。')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('ペアリング中')).toHaveCount(0);
+    await expect(page.getByText('統合大会名')).toHaveCount(0);
+    await expect(page.getByText('オフライン追加大会')).toHaveCount(0);
+    expect(mock.state.coach_athlete_pairs[0].dissolved_at).not.toBeNull();
+    expect(mock.state.competitions).toHaveLength(2);
+
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await expect(page.getByText('ペアリング中')).toHaveCount(0);
+    await expect(page.getByText('統合大会名')).toHaveCount(0);
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
 });
+
 

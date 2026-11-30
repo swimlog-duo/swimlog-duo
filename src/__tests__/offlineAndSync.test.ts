@@ -45,6 +45,7 @@ import type { AppDatasetSnapshot, OutboxItem } from '../types/domain';
 import {
   formatIsoToJstDate,
   formatIsoToJstDateTime,
+  getCompetitionScheduleStatus,
   getDaysUntilJst,
   getTodayJst,
   shiftDateDays,
@@ -675,6 +676,70 @@ describe('offlineDb, error parsing & simulated sync engine', () => {
     expect(getDaysUntilJst('2026-12-01', '2026-11-26')).toBe(5);
   });
 
+  it('computes multi-day competition status and maintains backward compatibility for single-day meets', () => {
+    // 1. Single day meet without end_date (backward compatibility)
+    const singlePre = getCompetitionScheduleStatus('2027-03-13', undefined, '2027-03-10');
+    expect(singlePre.status).toBe('upcoming');
+    expect(singlePre.daysUntilStart).toBe(3);
+    expect(singlePre.isSingleDay).toBe(true);
+    expect(singlePre.dateRangeLabel).toBe('2027-03-13');
+
+    const singleOngoing = getCompetitionScheduleStatus('2027-03-13', undefined, '2027-03-13');
+    expect(singleOngoing.status).toBe('ongoing');
+    expect(singleOngoing.daysUntilStart).toBe(0);
+
+    const singlePast = getCompetitionScheduleStatus('2027-03-13', undefined, '2027-03-14');
+    expect(singlePast.status).toBe('past');
+
+    // 2. Multi-day meet (2027-03-13 to 2027-03-14)
+    const multiPre = getCompetitionScheduleStatus('2027-03-13', '2027-03-14', '2027-03-10');
+    expect(multiPre.status).toBe('upcoming');
+    expect(multiPre.daysUntilStart).toBe(3);
+    expect(multiPre.isSingleDay).toBe(false);
+    expect(multiPre.dateRangeLabel).toBe('2027-03-13 〜 2027-03-14');
+
+    // First day of meet -> ongoing
+    const multiDay1 = getCompetitionScheduleStatus('2027-03-13', '2027-03-14', '2027-03-13');
+    expect(multiDay1.status).toBe('ongoing');
+
+    // Final day of meet -> ongoing
+    const multiDay2 = getCompetitionScheduleStatus('2027-03-13', '2027-03-14', '2027-03-14');
+    expect(multiDay2.status).toBe('ongoing');
+
+    // After meet ends -> past
+    const multiPast = getCompetitionScheduleStatus('2027-03-13', '2027-03-14', '2027-03-15');
+    expect(multiPast.status).toBe('past');
+
+    // 3. Multi-competition ordering: pick the nearest upcoming or ongoing meet that is not past
+    const comps = [
+      { id: '1', name: 'Past Meet', event_date: '2027-03-01', end_date: '2027-03-02', note: '' },
+      { id: '2', name: 'Spring Championships', event_date: '2027-03-13', end_date: '2027-03-14', note: '' },
+      { id: '3', name: 'Summer Open', event_date: '2027-07-20', end_date: '2027-07-21', note: '' },
+    ];
+    const today = '2027-03-10';
+    const activeComps = comps
+      .filter((c) => (c.end_date || c.event_date) >= today)
+      .sort((a, b) => a.event_date.localeCompare(b.event_date));
+    expect(activeComps).toHaveLength(2);
+    expect(activeComps[0].name).toBe('Spring Championships');
+
+    // When today is within Spring Championships (2027-03-14)
+    const todayDuring = '2027-03-14';
+    const activeDuring = comps
+      .filter((c) => (c.end_date || c.event_date) >= todayDuring)
+      .sort((a, b) => a.event_date.localeCompare(b.event_date));
+    expect(activeDuring[0].name).toBe('Spring Championships');
+    const statusDuring = getCompetitionScheduleStatus(activeDuring[0].event_date, activeDuring[0].end_date, todayDuring);
+    expect(statusDuring.status).toBe('ongoing');
+
+    // When today is after Spring Championships (2027-03-15)
+    const todayAfter = '2027-03-15';
+    const activeAfter = comps
+      .filter((c) => (c.end_date || c.event_date) >= todayAfter)
+      .sort((a, b) => a.event_date.localeCompare(b.event_date));
+    expect(activeAfter[0].name).toBe('Summer Open');
+  });
+
   it('rejects mixed-owner enqueueOutboxBatch atomically without partial writes', async () => {
     const itemA = makeOutbox({
       queue_id: 'q_batch_1',
@@ -1112,6 +1177,29 @@ describe('offlineDb, error parsing & simulated sync engine', () => {
         'coach'
       )
     ).rejects.toThrow(/大会予定データ/);
+
+    // Reject competition with end_date before event_date
+    await expect(
+      previewBackupImport(
+        {
+          ...exported,
+          competitions: [{ id: 'c2', name: 'Reversed Dates', event_date: '2027-03-14', end_date: '2027-03-13' }],
+        },
+        coachUid,
+        'coach'
+      )
+    ).rejects.toThrow(/終了日形式が不正か、開始日より前/);
+
+    // Accept valid multi-day competition
+    const validMultiImport = await previewBackupImport(
+      {
+        ...exported,
+        competitions: [{ id: 'c3', name: 'Valid Multi Meet', event_date: '2027-03-13', end_date: '2027-03-14', note: 'target' }],
+      },
+      coachUid,
+      'coach'
+    );
+    expect(validMultiImport.preview.backupCounts.competitions).toBe(1);
 
     await expect(
       previewBackupImport(

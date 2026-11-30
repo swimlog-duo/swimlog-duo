@@ -114,3 +114,46 @@ export function formatYmdWithWeekdayJst(dateYmd: string | null | undefined): str
   return `${match[1]}-${match[2]}-${match[3]} (${wd})`;
 }
 
+export interface CompetitionScheduleStatus {
+  startDate: string;
+  endDate: string;
+  isSingleDay: boolean;
+  dateRangeLabel: string;
+  status: 'upcoming' | 'ongoing' | 'past';
+  daysUntilStart: number;
+}
+
+/**
+ * Computes competition schedule status and formatted date range in JST.
+ */
+export function getCompetitionScheduleStatus(
+  startDateYmd: string,
+  endDateYmd: string | undefined | null,
+  todayYmd: string = getTodayJst()
+): CompetitionScheduleStatus {
+  const startDate = startDateYmd;
+  const endDate = endDateYmd && endDateYmd >= startDateYmd ? endDateYmd : startDateYmd;
+  const isSingleDay = startDate === endDate;
+  const dateRangeLabel = isSingleDay ? startDate : `${startDate} 〜 ${endDate}`;
+
+  let status: 'upcoming' | 'ongoing' | 'past';
+  if (todayYmd < startDate) {
+    status = 'upcoming';
+  } else if (todayYmd <= endDate) {
+    status = 'ongoing';
+  } else {
+    status = 'past';
+  }
+
+  const daysUntilStart = getDaysUntilJst(startDate, todayYmd);
+
+  return {
+    startDate,
+    endDate,
+    isSingleDay,
+    dateRangeLabel,
+    status,
+    daysUntilStart,
+  };
+}
+

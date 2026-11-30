@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 
 export const MOCK_COACH_ID = '11111111-1111-4111-8111-111111111111';
@@ -46,6 +47,47 @@ interface MockDbState {
   set_results: Array<Record<string, unknown>>;
   record_history: Array<Record<string, unknown>>;
   coach_comments: Array<Record<string, unknown>>;
+  coach_athlete_pairs: Array<{
+    id: string;
+    coach_id: string;
+    athlete_id: string;
+    created_at: string;
+    dissolved_at: string | null;
+  }>;
+  pair_invitations: Array<{
+    id: string;
+    coach_id: string;
+    code_hash: string;
+    expires_at: string;
+    used_at: string | null;
+    revoked_at: string | null;
+    athlete_id: string | null;
+    created_at: string;
+  }>;
+  pair_invitation_attempts: Array<{
+    user_id: string;
+    failed_count: number;
+    window_started_at: string;
+    locked_until: string | null;
+    updated_at: string;
+  }>;
+  competitions: Array<Record<string, unknown>>;
+  competition_history: Array<Record<string, unknown>>;
+}
+
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateInviteCode(): string {
+  const bytes = randomBytes(8);
+  let out = '';
+  for (let i = 0; i < 8; i++) {
+    out += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+  }
+  return out;
+}
+
+function hashInviteCode(code: string): string {
+  return createHash('sha256').update(code).digest('hex');
 }
 
 function toBase64Url(input: string): string {
@@ -185,6 +227,11 @@ export class MockSupabaseServer {
       set_results: [],
       record_history: [],
       coach_comments: [],
+      coach_athlete_pairs: [],
+      pair_invitations: [],
+      pair_invitation_attempts: [],
+      competitions: [],
+      competition_history: [],
     };
   }
 
@@ -298,6 +345,7 @@ export class MockSupabaseServer {
     const uid = decodeFakeJwtUserId(headers.authorization);
     const callerProfile = uid ? this.state.profiles.find((p) => p.id === uid) ?? null : null;
     const callerRole = callerProfile?.role ?? null;
+    const nowIso = new Date().toISOString();
 
     // RPC: update_my_display_name
     if (path === '/rest/v1/rpc/update_my_display_name' && method === 'POST') {
@@ -323,6 +371,233 @@ export class MockSupabaseServer {
       return;
     }
 
+    // RPC: create_pair_invitation
+    if (path === '/rest/v1/rpc/create_pair_invitation' && method === 'POST') {
+      if (!callerProfile) {
+        await json(401, { code: '42501', message: 'not authenticated' });
+        return;
+      }
+      if (callerRole !== 'coach') {
+        await json(400, {
+          code: 'P0001',
+          message: 'COACH_ONLY: Only a coach can issue pair invitations',
+        });
+        return;
+      }
+      if (
+        this.state.coach_athlete_pairs.some(
+          (p) => !p.dissolved_at && p.coach_id === callerProfile.id
+        )
+      ) {
+        await json(400, {
+          code: 'P0001',
+          message: 'ALREADY_PAIRED: Coach is already paired with an athlete',
+        });
+        return;
+      }
+      const body = (request.postDataJSON() as Record<string, unknown> | null) ?? {};
+      const rawHours = Number(body.p_expires_hours ?? 24);
+      const expiresHours = Math.min(Math.max(Number.isFinite(rawHours) ? rawHours : 24, 1), 168);
+      const code = generateInviteCode();
+      const codeHash = hashInviteCode(code);
+      const expiresAt = new Date(Date.now() + expiresHours * 3600 * 1000).toISOString();
+      for (const inv of this.state.pair_invitations) {
+        if (inv.coach_id === callerProfile.id && !inv.used_at && !inv.revoked_at) {
+          inv.revoked_at = nowIso;
+          inv.expires_at = new Date(0).toISOString();
+        }
+      }
+      const invId = makeUuid(++this.seq);
+      const newInv = {
+        id: invId,
+        coach_id: callerProfile.id,
+        code_hash: codeHash,
+        expires_at: expiresAt,
+        used_at: null,
+        revoked_at: null,
+        athlete_id: null,
+        created_at: nowIso,
+      };
+      this.state.pair_invitations.push(newInv);
+      await json(200, {
+        id: invId,
+        code: code,
+        expires_at: expiresAt,
+      });
+      return;
+    }
+
+    // RPC: cancel_pair_invitation
+    if (path === '/rest/v1/rpc/cancel_pair_invitation' && method === 'POST') {
+      if (!callerProfile) {
+        await json(401, { code: '42501', message: 'not authenticated' });
+        return;
+      }
+      if (callerRole !== 'coach') {
+        await json(400, {
+          code: 'P0001',
+          message: 'COACH_ONLY: Only a coach can cancel pair invitations',
+        });
+        return;
+      }
+      const body = (request.postDataJSON() as Record<string, unknown> | null) ?? {};
+      const invId = String(body.p_invitation_id ?? '');
+      const inv = this.state.pair_invitations.find(
+        (i) => i.id === invId && i.coach_id === callerProfile.id && !i.used_at && !i.revoked_at
+      );
+      if (inv) {
+        inv.revoked_at = nowIso;
+        inv.expires_at = new Date(0).toISOString();
+      }
+      await json(200, Boolean(inv));
+      return;
+    }
+
+    // RPC: redeem_pair_invitation
+    if (path === '/rest/v1/rpc/redeem_pair_invitation' && method === 'POST') {
+      if (!callerProfile) {
+        await json(401, { code: '42501', message: 'not authenticated' });
+        return;
+      }
+      if (callerRole !== 'athlete') {
+        await json(400, {
+          code: 'P0001',
+          message: 'ATHLETE_ONLY: Only an athlete can accept a pair invitation',
+        });
+        return;
+      }
+      if (
+        this.state.coach_athlete_pairs.some(
+          (p) => !p.dissolved_at && p.athlete_id === callerProfile.id
+        )
+      ) {
+        await json(400, {
+          code: 'P0001',
+          message: 'ALREADY_PAIRED: Athlete is already paired with a coach',
+        });
+        return;
+      }
+
+      const nowMs = Date.now();
+      const windowMs = 15 * 60 * 1000;
+      const lockMs = 15 * 60 * 1000;
+      const maxAttempts = 5;
+
+      let attempt = this.state.pair_invitation_attempts.find(
+        (a) => a.user_id === callerProfile.id
+      );
+      if (!attempt) {
+        attempt = {
+          user_id: callerProfile.id,
+          failed_count: 0,
+          window_started_at: nowIso,
+          locked_until: null,
+          updated_at: nowIso,
+        };
+        this.state.pair_invitation_attempts.push(attempt);
+      }
+
+      if (attempt.locked_until && new Date(attempt.locked_until).getTime() > nowMs) {
+        await json(200, {
+          ok: false,
+          error_code: 'RATE_LIMITED',
+          locked_until: attempt.locked_until,
+        });
+        return;
+      }
+
+      if (new Date(attempt.window_started_at).getTime() + windowMs <= nowMs) {
+        attempt.failed_count = 0;
+        attempt.window_started_at = nowIso;
+      }
+
+      const recordFailedAttempt = () => {
+        attempt!.failed_count += 1;
+        attempt!.locked_until =
+          attempt!.failed_count >= maxAttempts
+            ? new Date(nowMs + lockMs).toISOString()
+            : null;
+        attempt!.updated_at = nowIso;
+        return attempt!.failed_count >= maxAttempts ? 'RATE_LIMITED' : 'INVALID_OR_EXPIRED_CODE';
+      };
+
+      const body = (request.postDataJSON() as Record<string, unknown> | null) ?? {};
+      const code = String(body.p_code ?? '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .trim();
+      if (code.length < 6 || code.length > 8) {
+        const errorCode = recordFailedAttempt();
+        await json(200, { ok: false, error_code: errorCode });
+        return;
+      }
+      const codeHash = hashInviteCode(code);
+      const inv = this.state.pair_invitations.find(
+        (i) =>
+          i.code_hash === codeHash &&
+          !i.used_at &&
+          !i.revoked_at &&
+          new Date(i.expires_at).getTime() > nowMs
+      );
+      if (!inv) {
+        const errorCode = recordFailedAttempt();
+        await json(200, { ok: false, error_code: errorCode });
+        return;
+      }
+      if (inv.coach_id === callerProfile.id) {
+        await json(200, { ok: false, error_code: 'CANNOT_PAIR_SELF' });
+        return;
+      }
+      if (
+        this.state.coach_athlete_pairs.some(
+          (p) => !p.dissolved_at && p.coach_id === inv.coach_id
+        )
+      ) {
+        await json(200, { ok: false, error_code: 'COACH_ALREADY_PAIRED' });
+        return;
+      }
+      inv.used_at = nowIso;
+      inv.athlete_id = callerProfile.id;
+      attempt.failed_count = 0;
+      attempt.window_started_at = nowIso;
+      attempt.locked_until = null;
+      attempt.updated_at = nowIso;
+
+      const pair = {
+        id: makeUuid(++this.seq),
+        coach_id: inv.coach_id,
+        athlete_id: callerProfile.id,
+        created_at: nowIso,
+        dissolved_at: null,
+      };
+      this.state.coach_athlete_pairs.push(pair);
+      await json(200, { ok: true, pair });
+      return;
+    }
+
+    // RPC: dissolve_pair
+    if (path === '/rest/v1/rpc/dissolve_pair' && method === 'POST') {
+      if (!callerProfile) {
+        await json(401, { code: '42501', message: 'not authenticated' });
+        return;
+      }
+      const body = (request.postDataJSON() as Record<string, unknown> | null) ?? {};
+      const pairId = String(body.p_pair_id ?? '');
+      const pair = this.state.coach_athlete_pairs.find(
+        (p) =>
+          p.id === pairId &&
+          !p.dissolved_at &&
+          (p.coach_id === callerProfile.id || p.athlete_id === callerProfile.id)
+      );
+      if (!pair) {
+        await json(404, { code: 'P0001', message: 'PAIR_NOT_FOUND: Active pair not found' });
+        return;
+      }
+      pair.dissolved_at = nowIso;
+      await json(200, true);
+      return;
+    }
+
     // REST table handlers
     const tableMatch = path.match(/^\/rest\/v1\/([a-z_]+)$/);
     if (!tableMatch) {
@@ -342,11 +617,17 @@ export class MockSupabaseServer {
 
     const accept = headers.accept ?? '';
     const wantsObject = accept.includes('application/vnd.pgrst.object+json');
-    const nowIso = new Date().toISOString();
 
     if (method === 'GET') {
       if (tableName === 'menu_status_history' && callerRole !== 'coach') {
         await json(403, { code: '42501', message: 'RLS violation for menu_status_history' });
+        return;
+      }
+      if (tableName === 'pair_invitation_attempts') {
+        await json(403, {
+          code: '42501',
+          message: 'Direct SELECT blocked on pair_invitation_attempts',
+        });
         return;
       }
 
@@ -360,12 +641,41 @@ export class MockSupabaseServer {
         );
         rows = rows.filter((v) => sharedIds.has(String(v.menu_id)));
       }
+      if (tableName === 'coach_athlete_pairs') {
+        rows = rows.filter(
+          (p) => p.coach_id === callerProfile.id || p.athlete_id === callerProfile.id
+        );
+      }
+      if (tableName === 'pair_invitations') {
+        rows = rows
+          .filter((i) => i.coach_id === callerProfile.id)
+          .map(({ code_hash: _ignored, ...rest }) => rest);
+      }
+      if (tableName === 'competitions' || tableName === 'competition_history') {
+        const activePairIds = new Set(
+          this.state.coach_athlete_pairs
+            .filter(
+              (p) =>
+                !p.dissolved_at &&
+                (p.coach_id === callerProfile.id || p.athlete_id === callerProfile.id)
+            )
+            .map((p) => p.id)
+        );
+        rows = rows.filter((c) => activePairIds.has(String(c.pair_id)));
+      }
 
       for (const [k, v] of url.searchParams.entries()) {
         if (k === 'select' || k === 'order' || k === 'limit') continue;
         if (v.startsWith('eq.')) {
           const target = v.slice(3);
           rows = rows.filter((row) => String(row[k]) === target);
+        } else if (v === 'is.null') {
+          rows = rows.filter((row) => row[k] === null || row[k] === undefined);
+        } else if (v === 'not.is.null') {
+          rows = rows.filter((row) => row[k] !== null && row[k] !== undefined);
+        } else if (v.startsWith('gt.')) {
+          const target = v.slice(3);
+          rows = rows.filter((row) => String(row[k] ?? '') > target);
         }
       }
 
@@ -571,6 +881,56 @@ export class MockSupabaseServer {
         await finishInsert(row);
         return;
       }
+
+      if (
+        tableName === 'coach_athlete_pairs' ||
+        tableName === 'pair_invitations' ||
+        tableName === 'pair_invitation_attempts' ||
+        tableName === 'competition_history'
+      ) {
+        await json(403, { code: '42501', message: `Direct INSERT blocked on ${tableName}` });
+        return;
+      }
+
+      if (tableName === 'competitions') {
+        const pairId = String(payload.pair_id ?? '');
+        const activePair = this.state.coach_athlete_pairs.find(
+          (p) =>
+            p.id === pairId &&
+            !p.dissolved_at &&
+            (p.coach_id === callerProfile.id || p.athlete_id === callerProfile.id)
+        );
+        if (!activePair) {
+          await json(403, { code: '42501', message: 'RLS violation for competitions insert' });
+          return;
+        }
+        const compName = String(payload.name ?? '').trim();
+        const eventDate = String(payload.event_date ?? '');
+        const endDate =
+          typeof payload.end_date === 'string' && payload.end_date ? payload.end_date : null;
+        if (!compName || !eventDate || (endDate && endDate < eventDate)) {
+          await json(400, { code: '23514', message: 'Invalid competition payload' });
+          return;
+        }
+        const row = {
+          id: newId,
+          pair_id: pairId,
+          name: compName,
+          event_date: eventDate,
+          end_date: endDate,
+          note: String(payload.note ?? '').trim(),
+          is_deleted: Boolean(payload.is_deleted ?? false),
+          revision: 1,
+          expected_revision: null,
+          created_by: callerProfile.id,
+          created_at: nowIso,
+          updated_by: callerProfile.id,
+          updated_at: nowIso,
+        };
+        this.state.competitions.push(row);
+        await finishInsert(row);
+        return;
+      }
     }
 
     if (method === 'PATCH') {
@@ -605,6 +965,95 @@ export class MockSupabaseServer {
           changed_at: nowIso,
         });
         await json(200, wantsObject ? menu : [menu]);
+        return;
+      }
+
+      if (
+        tableName === 'coach_athlete_pairs' ||
+        tableName === 'pair_invitations' ||
+        tableName === 'pair_invitation_attempts' ||
+        tableName === 'competition_history'
+      ) {
+        await json(403, { code: '42501', message: `Direct UPDATE blocked on ${tableName}` });
+        return;
+      }
+
+      if (tableName === 'competitions') {
+        const row = this.state.competitions.find((r) => r.id === targetId);
+        if (!row) {
+          await json(404, { message: 'competitions row not found' });
+          return;
+        }
+        const activePair = this.state.coach_athlete_pairs.find(
+          (p) =>
+            p.id === row.pair_id &&
+            !p.dissolved_at &&
+            (p.coach_id === callerProfile.id || p.athlete_id === callerProfile.id)
+        );
+        if (!activePair) {
+          await json(403, { code: '42501', message: 'RLS violation for competitions update' });
+          return;
+        }
+        if (patch.id !== undefined && patch.id !== row.id) {
+          await json(403, { code: '42501', message: 'FORBIDDEN: id cannot be modified' });
+          return;
+        }
+        if (patch.pair_id !== undefined && patch.pair_id !== row.pair_id) {
+          await json(403, { code: '42501', message: 'FORBIDDEN: pair_id cannot be modified' });
+          return;
+        }
+        if (patch.created_by !== undefined && patch.created_by !== row.created_by) {
+          await json(403, { code: '42501', message: 'FORBIDDEN: created_by cannot be modified' });
+          return;
+        }
+        const expectedRev = patch.expected_revision;
+        const currentRev = Number(row.revision ?? 1);
+        if (expectedRev !== currentRev) {
+          await json(409, {
+            code: 'PT409',
+            message: 'REVISION_CONFLICT',
+            details: JSON.stringify({
+              table: 'competitions',
+              id: targetId,
+              server_revision: currentRev,
+            }),
+          });
+          return;
+        }
+        const nextName =
+          patch.name !== undefined ? String(patch.name).trim() : String(row.name);
+        const nextEventDate =
+          patch.event_date !== undefined ? String(patch.event_date) : String(row.event_date);
+        const nextEndDate =
+          patch.end_date !== undefined
+            ? patch.end_date
+              ? String(patch.end_date)
+              : null
+            : (row.end_date as string | null);
+        if (!nextName || !nextEventDate || (nextEndDate && nextEndDate < nextEventDate)) {
+          await json(400, { code: '23514', message: 'Invalid competition update payload' });
+          return;
+        }
+        const oldSnapshot = { ...row };
+        row.name = nextName;
+        row.event_date = nextEventDate;
+        row.end_date = nextEndDate;
+        if (patch.note !== undefined) row.note = String(patch.note).trim();
+        if (typeof patch.is_deleted === 'boolean') row.is_deleted = patch.is_deleted;
+        row.revision = currentRev + 1;
+        row.expected_revision = null;
+        row.updated_by = callerProfile.id;
+        row.updated_at = nowIso;
+        this.state.competition_history.push({
+          id: makeUuid(++this.seq),
+          competition_id: targetId,
+          pair_id: row.pair_id,
+          revision: row.revision,
+          old_data: oldSnapshot,
+          changed_by: callerProfile.id,
+          changed_at: nowIso,
+        });
+        await json(200, wantsObject ? row : [row]);
         return;
       }
 
@@ -652,6 +1101,19 @@ export class MockSupabaseServer {
           changed_at: nowIso,
         });
         await json(200, wantsObject ? row : [row]);
+        return;
+      }
+    }
+
+    if (method === 'DELETE') {
+      if (
+        tableName === 'competitions' ||
+        tableName === 'coach_athlete_pairs' ||
+        tableName === 'pair_invitations' ||
+        tableName === 'pair_invitation_attempts' ||
+        tableName === 'competition_history'
+      ) {
+        await json(403, { code: '42501', message: `Direct DELETE blocked on ${tableName}` });
         return;
       }
     }

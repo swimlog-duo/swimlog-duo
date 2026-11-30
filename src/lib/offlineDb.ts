@@ -1,7 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { ProfileRow, UserRole } from '../types/database';
 import type {
+  ActiveInvitationInfo,
   AppDatasetSnapshot,
+  CompetitionMigrationMap,
   LocalCompetitionGoal,
   LocalTemplateMeta,
   OutboxItem,
@@ -28,9 +30,16 @@ interface DraftEntry {
 }
 
 interface LocalMetaEntry {
-  key: string; // `${owner_user_id}:competitions` | `${owner_user_id}:templates` | `${owner_user_id}:id_map` | `${owner_user_id}:sync_lease` | `${owner_user_id}:backup_restore_seq`
+  key: string; // `${owner_user_id}:competitions` | `${owner_user_id}:templates` | `${owner_user_id}:id_map` | `${owner_user_id}:sync_lease` | `${owner_user_id}:backup_restore_seq` | `${owner_user_id}:active_invitation` | `${owner_user_id}:comp_migration_map`
   owner_user_id: string;
-  kind: 'competitions' | 'templates' | 'id_map' | 'sync_lease' | 'backup_restore_seq';
+  kind:
+    | 'competitions'
+    | 'templates'
+    | 'id_map'
+    | 'sync_lease'
+    | 'backup_restore_seq'
+    | 'active_invitation'
+    | 'comp_migration_map';
   value: unknown;
   updated_at: string;
 }
@@ -142,6 +151,8 @@ export function createEmptyDataset(): AppDatasetSnapshot {
     set_results: [],
     record_history: [],
     coach_comments: [],
+    competitions: [],
+    active_pair: null,
     last_synced_at: null,
   };
 }
@@ -175,7 +186,15 @@ function isLeaseRecordOwnedAndActive(
 export async function loadCachedDataset(ownerUserId: string): Promise<AppDatasetSnapshot> {
   const db = await getOfflineDb();
   const entry = await db.get('cache_snapshots', ownerUserId);
-  return entry?.dataset ?? createEmptyDataset();
+  if (!entry?.dataset) {
+    return createEmptyDataset();
+  }
+  return {
+    ...createEmptyDataset(),
+    ...entry.dataset,
+    competitions: Array.isArray(entry.dataset.competitions) ? entry.dataset.competitions : [],
+    active_pair: entry.dataset.active_pair ?? null,
+  };
 }
 
 export async function saveCachedDataset(
@@ -810,6 +829,69 @@ export async function saveCompetitions(
   });
 }
 
+export async function loadActiveInvitation(
+  ownerUserId: string
+): Promise<ActiveInvitationInfo | null> {
+  const db = await getOfflineDb();
+  const entry = await db.get('local_meta', `${ownerUserId}:active_invitation`);
+  if (!entry?.value || typeof entry.value !== 'object' || Array.isArray(entry.value)) {
+    return null;
+  }
+  const val = entry.value as Partial<ActiveInvitationInfo>;
+  if (typeof val.id !== 'string' || typeof val.expires_at !== 'string') {
+    return null;
+  }
+  return {
+    id: val.id,
+    expires_at: val.expires_at,
+    code: typeof val.code === 'string' ? val.code : null,
+  };
+}
+
+export async function saveActiveInvitation(
+  ownerUserId: string,
+  info: ActiveInvitationInfo | null
+): Promise<void> {
+  const db = await getOfflineDb();
+  const key = `${ownerUserId}:active_invitation`;
+  if (!info) {
+    await db.delete('local_meta', key);
+    return;
+  }
+  await db.put('local_meta', {
+    key,
+    owner_user_id: ownerUserId,
+    kind: 'active_invitation',
+    value: info,
+    updated_at: new Date().toISOString(),
+  });
+}
+
+export async function loadCompetitionMigrationMap(
+  ownerUserId: string
+): Promise<CompetitionMigrationMap> {
+  const db = await getOfflineDb();
+  const entry = await db.get('local_meta', `${ownerUserId}:comp_migration_map`);
+  if (entry?.value && typeof entry.value === 'object' && !Array.isArray(entry.value)) {
+    return entry.value as CompetitionMigrationMap;
+  }
+  return {};
+}
+
+export async function saveCompetitionMigrationMap(
+  ownerUserId: string,
+  map: CompetitionMigrationMap
+): Promise<void> {
+  const db = await getOfflineDb();
+  await db.put('local_meta', {
+    key: `${ownerUserId}:comp_migration_map`,
+    owner_user_id: ownerUserId,
+    kind: 'comp_migration_map',
+    value: map,
+    updated_at: new Date().toISOString(),
+  });
+}
+
 export async function loadTemplateMeta(ownerUserId: string): Promise<LocalTemplateMeta[]> {
   const db = await getOfflineDb();
   const entry = await db.get('local_meta', `${ownerUserId}:templates`);
@@ -1194,8 +1276,14 @@ export function mergeDatasetsForBackupRestore(
   existing: AppDatasetSnapshot | null | undefined,
   backup: AppDatasetSnapshot
 ): AppDatasetSnapshot {
+  const normalizedBackup: AppDatasetSnapshot = {
+    ...createEmptyDataset(),
+    ...backup,
+    competitions: Array.isArray(backup.competitions) ? backup.competitions : [],
+    active_pair: backup.active_pair ?? null,
+  };
   if (!existing) {
-    return backup;
+    return normalizedBackup;
   }
 
   const existingLastSyncMs = parseTimestampMs(existing.last_synced_at);
@@ -1235,6 +1323,11 @@ export function mergeDatasetsForBackupRestore(
     set_results: mergeByIdRevisionAndUpdatedAt(existing.set_results, backup.set_results),
     record_history: mergeByIdAppendOnly(existing.record_history, backup.record_history),
     coach_comments: mergeByIdAppendOnly(existing.coach_comments, backup.coach_comments),
+    competitions: mergeByIdRevisionAndUpdatedAt(
+      existing.competitions ?? [],
+      backup.competitions ?? []
+    ),
+    active_pair: existing.active_pair ?? backup.active_pair ?? null,
     last_synced_at: mergedLastSyncedAt,
   };
 }

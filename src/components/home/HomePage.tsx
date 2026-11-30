@@ -16,7 +16,7 @@ import { getRecordSyncState } from '../../lib/outboxOverlay';
 import {
   formatIsoToJstDate,
   formatYmdWithWeekdayJst,
-  getDaysUntilJst,
+  getCompetitionScheduleStatus,
   getTodayJst,
   shiftDateDays,
 } from '../../utils/dateJst';
@@ -104,13 +104,13 @@ export const HomePage: React.FC = () => {
   );
 
   const nextCompetition = useMemo(() => {
-    const upcoming = competitions
-      .filter((c) => c.event_date >= todayJst)
+    const activeComps = competitions
+      .filter((c) => (c.end_date || c.event_date) >= todayJst)
       .sort((a, b) => a.event_date.localeCompare(b.event_date));
-    if (upcoming.length === 0) return null;
-    const target = upcoming[0];
-    const diffDays = getDaysUntilJst(target.event_date, todayJst);
-    return { ...target, diffDays };
+    if (activeComps.length === 0) return null;
+    const target = activeComps[0];
+    const schedule = getCompetitionScheduleStatus(target.event_date, target.end_date, todayJst);
+    return { ...target, schedule };
   }, [competitions, todayJst]);
 
   const recentComments = useMemo(
@@ -221,12 +221,28 @@ export const HomePage: React.FC = () => {
           </div>
           {nextCompetition ? (
             <>
-              <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-[#0077b6] dark:text-[#38bdf8]">
-                あと{nextCompetition.diffDays}日
+              {nextCompetition.schedule.status === 'ongoing' ? (
+                <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                  開催中
+                </div>
+              ) : (
+                <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-[#0077b6] dark:text-[#38bdf8]">
+                  あと{nextCompetition.schedule.daysUntilStart}日
+                </div>
+              )}
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="truncate text-xs font-semibold text-[#0b1f3a] dark:text-slate-100">
+                    {nextCompetition.name}
+                  </p>
+                  {nextCompetition.syncState && nextCompetition.syncState !== 'synced' && (
+                    <SyncStatusBadge state={nextCompetition.syncState} compact />
+                  )}
+                </div>
+                <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                  {nextCompetition.schedule.dateRangeLabel}
+                </p>
               </div>
-              <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
-                {nextCompetition.name}
-              </p>
             </>
           ) : (
             <>

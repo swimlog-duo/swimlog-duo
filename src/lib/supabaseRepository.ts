@@ -1,10 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
+  CoachAthletePairRow,
   CoachCommentRow,
+  CompetitionRowRecord,
   MenuContentJson,
   MenuRowRecord,
   MenuStatusHistoryRow,
   MenuVersionRowRecord,
+  PairInvitationRow,
   PracticeDayRow,
   PracticeEntryRow,
   ProfileRow,
@@ -157,6 +160,8 @@ export async function fetchAllDatasetFromServer(
     setsRes,
     historyRes,
     commentsRes,
+    competitionsRes,
+    pairRes,
   ] = await Promise.all([
     client.from('profiles').select('id, role, display_name, created_at'),
     client
@@ -201,6 +206,25 @@ export async function fetchAllDatasetFromServer(
       .from('coach_comments')
       .select('id, entry_id, set_result_id, body, created_by, created_at')
       .order('created_at', { ascending: true }),
+    Promise.resolve()
+      .then(() =>
+        client
+          .from('competitions')
+          .select(
+            'id, pair_id, name, event_date, end_date, note, is_deleted, revision, expected_revision, created_by, created_at, updated_by, updated_at'
+          )
+          .order('event_date', { ascending: true })
+      )
+      .catch((error: unknown) => ({ data: [] as CompetitionRowRecord[], error })),
+    Promise.resolve()
+      .then(() =>
+        client
+          .from('coach_athlete_pairs')
+          .select('id, coach_id, athlete_id, created_at, dissolved_at')
+          .is('dissolved_at', null)
+          .maybeSingle()
+      )
+      .catch((error: unknown) => ({ data: null as CoachAthletePairRow | null, error })),
   ]);
 
   const errors = [
@@ -219,6 +243,19 @@ export async function fetchAllDatasetFromServer(
     throw errors[0];
   }
 
+  // Graceful fallback for competitions and active_pair only if schema/table is not yet deployed,
+  // NEVER swallow genuine NETWORK errors so partial connection drops cannot wipe cached pair state.
+  for (const optionalErr of [competitionsRes.error, pairRes.error]) {
+    if (optionalErr && !(optionalErr instanceof TypeError)) {
+      if (parseSupabaseError(optionalErr).kind === 'NETWORK') {
+        throw optionalErr;
+      }
+    }
+  }
+
+  const comps = competitionsRes.error ? [] : ((competitionsRes.data ?? []) as CompetitionRowRecord[]);
+  const activePair = pairRes.error ? null : ((pairRes.data ?? null) as CoachAthletePairRow | null);
+
   return {
     profiles: (profilesRes.data ?? []) as ProfileRow[],
     menus: (menusRes.data ?? []) as MenuRowRecord[],
@@ -229,6 +266,8 @@ export async function fetchAllDatasetFromServer(
     set_results: (setsRes.data ?? []) as SetResultRow[],
     record_history: (historyRes.data ?? []) as RecordHistoryRow[],
     coach_comments: (commentsRes.data ?? []) as CoachCommentRow[],
+    competitions: comps,
+    active_pair: activePair,
     last_synced_at: new Date().toISOString(),
   };
 }
@@ -624,7 +663,8 @@ export async function fetchSingleRecordForConflict(
   if (
     table !== 'practice_days' &&
     table !== 'practice_entries' &&
-    table !== 'set_results'
+    table !== 'set_results' &&
+    table !== 'competitions'
   ) {
     return null;
   }
@@ -641,7 +681,8 @@ export async function fetchExistingRecordById(
     | 'practice_days'
     | 'practice_entries'
     | 'set_results'
-    | 'coach_comments',
+    | 'coach_comments'
+    | 'competitions',
   id: string
 ): Promise<Record<string, unknown> | null> {
   const { data, error } = await client.from(table).select('*').eq('id', id).maybeSingle();
@@ -684,5 +725,207 @@ export async function updateMyDisplayNameOnServer(
     throw new Error('サーバーから有効な表示名が返されませんでした。');
   }
   return saved;
+}
+
+export async function fetchActivePairFromServer(
+  client: SupabaseClient
+): Promise<CoachAthletePairRow | null> {
+  const { data, error } = await client
+    .from('coach_athlete_pairs')
+    .select('id, coach_id, athlete_id, created_at, dissolved_at')
+    .is('dissolved_at', null)
+    .maybeSingle<CoachAthletePairRow>();
+  if (error) throw error;
+  return data ?? null;
+}
+
+export async function fetchActiveInvitationFromServer(
+  client: SupabaseClient,
+  coachId: string
+): Promise<PairInvitationRow | null> {
+  const nowIso = new Date().toISOString();
+  const { data, error } = await client
+    .from('pair_invitations')
+    .select('id, coach_id, expires_at, used_at, revoked_at, athlete_id, created_at')
+    .eq('coach_id', coachId)
+    .is('used_at', null)
+    .is('revoked_at', null)
+    .gt('expires_at', nowIso)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle<PairInvitationRow>();
+  if (error) return null;
+  return data ?? null;
+}
+
+export async function createPairInvitationOnServer(
+  client: SupabaseClient,
+  expiresHours = 24
+): Promise<{ id: string; code: string; expires_at: string }> {
+  const { data, error } = await client.rpc('create_pair_invitation', {
+    p_expires_hours: expiresHours,
+  });
+  if (error) {
+    const parsed = parseSupabaseError(error);
+    if (parsed.message.includes('COACH_ONLY')) {
+      throw new Error('招待コードの発行はコーチアカウントのみ操作できます。');
+    }
+    if (parsed.message.includes('ALREADY_PAIRED')) {
+      throw new Error('既にペアリング済みのため、新しい招待コードを発行できません。');
+    }
+    throw new Error(error.message || '招待コードの発行に失敗しました。');
+  }
+  return data as { id: string; code: string; expires_at: string };
+}
+
+export async function cancelPairInvitationOnServer(
+  client: SupabaseClient,
+  invitationId: string
+): Promise<boolean> {
+  const { data, error } = await client.rpc('cancel_pair_invitation', {
+    p_invitation_id: invitationId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+function mapRedeemPairErrorCode(errorCode: string, fallbackMessage?: string): Error {
+  if (errorCode.includes('ATHLETE_ONLY')) {
+    return new Error('招待コードによるペアリングは選手アカウントのみ操作できます。');
+  }
+  if (errorCode.includes('ALREADY_PAIRED') && !errorCode.includes('COACH_ALREADY_PAIRED')) {
+    return new Error('既にペアリング済みのため、新しいペアに参加できません。');
+  }
+  if (errorCode.includes('RATE_LIMITED')) {
+    return new Error(
+      '招待コードの入力失敗が続いたため一時的に制限しています。15分ほど待ってから再度お試しください。'
+    );
+  }
+  if (errorCode.includes('INVALID_OR_EXPIRED_CODE')) {
+    return new Error(
+      '招待コードが無効か、有効期限が切れています。コーチに再発行を依頼してください。'
+    );
+  }
+  if (errorCode.includes('CANNOT_PAIR_SELF')) {
+    return new Error('自分自身とペアリングすることはできません。');
+  }
+  if (errorCode.includes('COACH_ALREADY_PAIRED')) {
+    return new Error('発行者のコーチは既に別の選手とペアリング済みです。');
+  }
+  return new Error(fallbackMessage || 'ペアリングに失敗しました。');
+}
+
+export async function redeemPairInvitationOnServer(
+  client: SupabaseClient,
+  code: string
+): Promise<CoachAthletePairRow> {
+  const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+  if (normalized.length < 6 || normalized.length > 8) {
+    throw new Error('招待コードは6〜8桁の英数字で入力してください。');
+  }
+  const { data, error } = await client.rpc('redeem_pair_invitation', {
+    p_code: normalized,
+  });
+  if (error) {
+    const parsed = parseSupabaseError(error);
+    throw mapRedeemPairErrorCode(parsed.message, error.message);
+  }
+  if (data && typeof data === 'object' && 'ok' in data) {
+    const res = data as {
+      ok?: boolean;
+      error_code?: string;
+      pair?: CoachAthletePairRow;
+    };
+    if (!res.ok) {
+      throw mapRedeemPairErrorCode(String(res.error_code ?? ''));
+    }
+    if (res.pair && typeof res.pair.id === 'string') {
+      return res.pair;
+    }
+  }
+  if (
+    data &&
+    typeof data === 'object' &&
+    'id' in data &&
+    'coach_id' in data &&
+    'athlete_id' in data
+  ) {
+    return data as CoachAthletePairRow;
+  }
+  throw new Error('ペアリングに失敗しました。');
+}
+
+export async function dissolvePairOnServer(
+  client: SupabaseClient,
+  pairId: string
+): Promise<boolean> {
+  const { data, error } = await client.rpc('dissolve_pair', {
+    p_pair_id: pairId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function insertCompetitionOnServer(
+  client: SupabaseClient,
+  payload: {
+    id?: string;
+    pair_id: string;
+    name: string;
+    event_date: string;
+    end_date?: string | null;
+    note?: string;
+    is_deleted?: boolean;
+  }
+): Promise<CompetitionRowRecord> {
+  const body: Record<string, unknown> = {
+    pair_id: payload.pair_id,
+    name: payload.name.trim(),
+    event_date: payload.event_date,
+    end_date: payload.end_date || null,
+    note: (payload.note ?? '').trim(),
+    is_deleted: Boolean(payload.is_deleted ?? false),
+  };
+  if (payload.id) body.id = payload.id;
+
+  const { data, error } = await client
+    .from('competitions')
+    .insert(body)
+    .select(
+      'id, pair_id, name, event_date, end_date, note, is_deleted, revision, expected_revision, created_by, created_at, updated_by, updated_at'
+    )
+    .single<CompetitionRowRecord>();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function updateCompetitionOnServer(
+  client: SupabaseClient,
+  id: string,
+  expectedRevision: number,
+  patch: {
+    name?: string;
+    event_date?: string;
+    end_date?: string | null;
+    note?: string;
+    is_deleted?: boolean;
+  }
+): Promise<CompetitionRowRecord> {
+  if (!Number.isInteger(expectedRevision)) {
+    throw new Error('EXPECTED_REVISION_REQUIRED: expected_revision は必須の整数です。');
+  }
+
+  const { data, error } = await client
+    .from('competitions')
+    .update({ ...patch, expected_revision: expectedRevision })
+    .eq('id', id)
+    .select(
+      'id, pair_id, name, event_date, end_date, note, is_deleted, revision, expected_revision, created_by, created_at, updated_by, updated_at'
+    )
+    .single<CompetitionRowRecord>();
+
+  if (error) throw error;
+  return data;
 }
 

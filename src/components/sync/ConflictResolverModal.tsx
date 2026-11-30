@@ -24,6 +24,8 @@ function formatConflictTargetLabel(tableName: string): string {
       return 'メニュー全体の記録';
     case 'set_results':
       return 'セットごとの記録';
+    case 'competitions':
+      return '大会予定';
     default:
       return '練習データ';
   }
@@ -132,6 +134,28 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
     extractStructuredSetMetaEdits(baseStructuredSplits)
   );
   const hasStructuredSets = tableName === 'set_results' && mergedSetEdits.length > 0;
+  const [mergedCompName, setMergedCompName] = useState<string>(() =>
+    String(currentItem.payload.name ?? serverRecord?.name ?? '')
+  );
+  const [mergedCompStartDate, setMergedCompStartDate] = useState<string>(() =>
+    String(currentItem.payload.event_date ?? serverRecord?.event_date ?? '')
+  );
+  const [mergedCompEndDate, setMergedCompEndDate] = useState<string>(() =>
+    String(
+      currentItem.payload.end_date ??
+        serverRecord?.end_date ??
+        currentItem.payload.event_date ??
+        serverRecord?.event_date ??
+        ''
+    )
+  );
+  const [mergedCompNote, setMergedCompNote] = useState<string>(() =>
+    String(currentItem.payload.note ?? serverRecord?.note ?? '')
+  );
+  const [mergedCompDeleted, setMergedCompDeleted] = useState<boolean>(() =>
+    Boolean(currentItem.payload.is_deleted ?? serverRecord?.is_deleted ?? false)
+  );
+  const [mergeError, setMergeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refetchError, setRefetchError] = useState<string | null>(null);
@@ -204,6 +228,54 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
         serverVal: serverRecord ? String(srv.impression ?? '—') : '未取得',
         localVal: String(currentItem.payload.impression ?? '—'),
       });
+    } else if (tableName === 'competitions') {
+      const formatRange = (startRaw: unknown, endRaw: unknown) => {
+        const start = typeof startRaw === 'string' && startRaw ? startRaw : '';
+        if (!start) return '—';
+        const end = typeof endRaw === 'string' && endRaw ? endRaw : start;
+        return end === start ? start : `${start} 〜 ${end}`;
+      };
+      rows.push({
+        label: '大会名',
+        serverVal: serverRecord ? String(srv.name ?? '—') : '未取得',
+        localVal:
+          currentItem.payload.name !== undefined
+            ? String(currentItem.payload.name ?? '—')
+            : serverRecord
+            ? `${String(srv.name ?? '—')}（変更なし）`
+            : '（削除または未指定）',
+      });
+      rows.push({
+        label: '開催期間',
+        serverVal: serverRecord ? formatRange(srv.event_date, srv.end_date) : '未取得',
+        localVal:
+          currentItem.payload.event_date !== undefined
+            ? formatRange(currentItem.payload.event_date, currentItem.payload.end_date)
+            : serverRecord
+            ? `${formatRange(srv.event_date, srv.end_date)}（変更なし）`
+            : '（変更なし）',
+      });
+      rows.push({
+        label: '目標メモ',
+        serverVal: serverRecord ? String(srv.note || '—') : '未取得',
+        localVal:
+          currentItem.payload.note !== undefined
+            ? String(currentItem.payload.note || '—')
+            : serverRecord
+            ? `${String(srv.note || '—')}（変更なし）`
+            : '（変更なし）',
+      });
+      rows.push({
+        label: '状態',
+        serverVal: serverRecord
+          ? Boolean(srv.is_deleted)
+            ? '削除済み'
+            : '登録中'
+          : '未取得',
+        localVal: Boolean(currentItem.payload.is_deleted ?? srv.is_deleted)
+          ? '削除'
+          : '登録中',
+      });
     }
     return rows;
   }, [tableName, serverRecord, currentItem.payload]);
@@ -227,6 +299,24 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
         ) {
           setMergedSetEdits(extractStructuredSetMetaEdits(srv.splits));
         }
+        if (tableName === 'competitions') {
+          if (!mergedCompName && typeof srv.name === 'string') setMergedCompName(srv.name);
+          if (!mergedCompStartDate && typeof srv.event_date === 'string') {
+            setMergedCompStartDate(srv.event_date);
+          }
+          if (!mergedCompEndDate) {
+            const srvEnd =
+              typeof srv.end_date === 'string' && srv.end_date
+                ? srv.end_date
+                : typeof srv.event_date === 'string'
+                ? srv.event_date
+                : '';
+            if (srvEnd) setMergedCompEndDate(srvEnd);
+          }
+          if (!mergedCompNote && typeof srv.note === 'string') {
+            setMergedCompNote(srv.note);
+          }
+        }
       }
     } catch (err) {
       setRefetchError(
@@ -249,6 +339,19 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
 
   const handleSaveMerged = async () => {
     if (serverRevision == null) return;
+    setMergeError(null);
+    if (tableName === 'competitions') {
+      const trimmedCompName = mergedCompName.trim();
+      if (!trimmedCompName || !mergedCompStartDate || !mergedCompEndDate) {
+        setMergeError('大会名・開始日・終了日は必須です。');
+        return;
+      }
+      if (mergedCompEndDate < mergedCompStartDate) {
+        setMergeError('大会終了日は開始日以降の日付を選択してください。');
+        return;
+      }
+    }
+
     setBusy(true);
     try {
       const mergedPayload: Record<string, unknown> = { ...currentItem.payload };
@@ -273,6 +376,12 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
           mergedPayload.impression = mergedImpression;
           mergedPayload.rating = mergedRating ? Number(mergedRating) : null;
         }
+      } else if (tableName === 'competitions') {
+        mergedPayload.name = mergedCompName.trim();
+        mergedPayload.event_date = mergedCompStartDate;
+        mergedPayload.end_date = mergedCompEndDate;
+        mergedPayload.note = mergedCompNote.trim();
+        mergedPayload.is_deleted = mergedCompDeleted;
       }
 
       await submitMergedConflict(currentItem, mergedPayload, serverRevision);
@@ -554,6 +663,106 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                 </div>
               </>
             ))}
+
+          {tableName === 'competitions' && (
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="conflict-comp-name"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  大会名（必須）
+                </label>
+                <input
+                  id="conflict-comp-name"
+                  type="text"
+                  value={mergedCompName}
+                  onChange={(e) => {
+                    setMergedCompName(e.target.value);
+                    if (mergeError) setMergeError(null);
+                  }}
+                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="conflict-comp-start"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    大会開始日（必須）
+                  </label>
+                  <input
+                    id="conflict-comp-start"
+                    type="date"
+                    value={mergedCompStartDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMergedCompStartDate(val);
+                      if (mergedCompEndDate && mergedCompEndDate < val) {
+                        setMergedCompEndDate(val);
+                      }
+                      if (mergeError) setMergeError(null);
+                    }}
+                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="conflict-comp-end"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    大会終了日（必須）
+                  </label>
+                  <input
+                    id="conflict-comp-end"
+                    type="date"
+                    min={mergedCompStartDate || undefined}
+                    value={mergedCompEndDate}
+                    onChange={(e) => {
+                      setMergedCompEndDate(e.target.value);
+                      if (mergeError) setMergeError(null);
+                    }}
+                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="conflict-comp-note"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  目標メモ（任意）
+                </label>
+                <input
+                  id="conflict-comp-note"
+                  type="text"
+                  value={mergedCompNote}
+                  onChange={(e) => setMergedCompNote(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                />
+              </div>
+
+              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  id="conflict-comp-deleted"
+                  type="checkbox"
+                  checked={mergedCompDeleted}
+                  onChange={(e) => setMergedCompDeleted(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                <span>この大会予定を削除する</span>
+              </label>
+            </div>
+          )}
+
+          {mergeError && (
+            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              {mergeError}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

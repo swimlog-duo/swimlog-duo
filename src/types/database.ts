@@ -116,6 +116,40 @@ export interface CoachCommentRow {
   created_at: string;
 }
 
+export interface CoachAthletePairRow {
+  id: string;
+  coach_id: string;
+  athlete_id: string;
+  created_at: string;
+  dissolved_at: string | null;
+}
+
+export interface PairInvitationRow {
+  id: string;
+  coach_id: string;
+  expires_at: string;
+  used_at: string | null;
+  revoked_at?: string | null;
+  athlete_id: string | null;
+  created_at: string;
+}
+
+export interface CompetitionRowRecord {
+  id: string;
+  pair_id: string;
+  name: string;
+  event_date: string;
+  end_date?: string | null;
+  note: string;
+  is_deleted: boolean;
+  revision: number;
+  expected_revision: number | null;
+  created_by: string;
+  created_at: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
 export const INTENSITY_LEVELS = [
   'A1',
   'A2',

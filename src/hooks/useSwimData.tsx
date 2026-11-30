@@ -14,21 +14,34 @@ import {
   importBackupBundle,
   listAllOutboxCountsByOwner,
   listOutboxForOwner,
+  loadActiveInvitation,
   loadCachedDataset,
+  loadCompetitionMigrationMap,
   loadCompetitions,
   loadTemplateMeta,
   previewBackupImport,
   removeOutboxItemsBatch,
   retryErroredOutboxForOwner,
+  saveActiveInvitation,
+  saveCompetitionMigrationMap,
   saveCompetitions,
   saveTemplateMeta,
   updateOutboxItem,
   type BackupImportPreview,
 } from '../lib/offlineDb';
+import { reconcileLocalCompetitionsWithPair } from '../lib/competitionMigration';
 import {
   applyOutboxOverlayToDataset,
   getOutboxDependentItems,
+  getRecordSyncState,
 } from '../lib/outboxOverlay';
+import {
+  cancelPairInvitationOnServer,
+  createPairInvitationOnServer,
+  dissolvePairOnServer,
+  fetchActiveInvitationFromServer,
+  redeemPairInvitationOnServer,
+} from '../lib/supabaseRepository';
 import {
   refreshConflictServerRecord,
   resolveConflictUseServer,
@@ -36,9 +49,17 @@ import {
   runSyncForAccount,
 } from '../lib/syncEngine';
 import { executeDisplayNameUpdate } from '../lib/profileService';
-import type { MenuContentJson, MenuItemRow, SplitRecord } from '../types/database';
 import type {
+  CoachAthletePairRow,
+  MenuContentJson,
+  MenuItemRow,
+  SplitRecord,
+} from '../types/database';
+import type {
+  ActiveInvitationInfo,
   AppDatasetSnapshot,
+  CompetitionMigrationMap,
+  CompetitionViewItem,
   LocalCompetitionGoal,
   LocalTemplateMeta,
   OutboxItem,
@@ -53,7 +74,10 @@ interface SwimDataContextValue {
   dataset: AppDatasetSnapshot;
   outbox: OutboxItem[];
   allOutboxCounts: Record<string, number>;
-  competitions: LocalCompetitionGoal[];
+  competitions: CompetitionViewItem[];
+  activePair: CoachAthletePairRow | null;
+  activeInvitation: ActiveInvitationInfo | null;
+  isPairingBusy: boolean;
   templateMeta: LocalTemplateMeta[];
   isSyncing: boolean;
   isUpdatingProfile: boolean;
@@ -64,6 +88,10 @@ interface SwimDataContextValue {
   errorItems: OutboxItem[];
   syncNow: () => Promise<void>;
   updateMyDisplayName: (rawDisplayName: string) => Promise<string>;
+  createInviteCode: () => Promise<ActiveInvitationInfo>;
+  cancelInviteCode: () => Promise<void>;
+  redeemInviteCode: (code: string) => Promise<CoachAthletePairRow>;
+  dissolvePair: () => Promise<void>;
   // Coach menu actions
   createMenu: (params: {
     title: string;
@@ -195,6 +223,23 @@ interface SwimDataContextValue {
   retryAllErroredItems: () => Promise<void>;
   discardOutboxItem: (queueId: string) => Promise<void>;
   discardOutboxWithDependents: (queueId: string) => Promise<{ removedCount: number }>;
+  // Shared / Local competitions
+  addCompetition: (params: {
+    name: string;
+    event_date: string;
+    end_date: string;
+    note: string;
+  }) => Promise<void>;
+  updateCompetition: (
+    id: string,
+    patch: {
+      name: string;
+      event_date: string;
+      end_date: string;
+      note: string;
+    }
+  ) => Promise<void>;
+  removeCompetition: (id: string) => Promise<void>;
   // Local-only metadata & backup
   saveCompetitionsList: (items: LocalCompetitionGoal[]) => Promise<void>;
   toggleTemplateFlag: (menuId: string, isTemplate: boolean, plannedDate?: string) => Promise<void>;
@@ -303,7 +348,11 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [dataset, setDataset] = useState<AppDatasetSnapshot>(() => createEmptyDataset());
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [allOutboxCounts, setAllOutboxCounts] = useState<Record<string, number>>({});
-  const [competitions, setCompetitions] = useState<LocalCompetitionGoal[]>([]);
+  const [localCompetitions, setLocalCompetitions] = useState<LocalCompetitionGoal[]>([]);
+  const [compMigrationMap, setCompMigrationMap] = useState<CompetitionMigrationMap>({});
+  const [activeInvitation, setActiveInvitation] = useState<ActiveInvitationInfo | null>(null);
+  const [isPairingBusy, setIsPairingBusy] = useState(false);
+  const [loadedLocalOwnerId, setLoadedLocalOwnerId] = useState<string | null>(null);
   const [templateMeta, setTemplateMeta] = useState<LocalTemplateMeta[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
@@ -315,6 +364,7 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const pendingResyncKeysRef = useRef<Set<string>>(new Set());
   const profileUpdatingKeysRef = useRef<Set<string>>(new Set());
   const importingBackupKeysRef = useRef<Set<string>>(new Set());
+  const migratingCompsRef = useRef<boolean>(false);
   const lastSyncCompletedAtRef = useRef(0);
   const lastLoadedSessionKeyRef = useRef<string | null>(null);
   const sessionRef = useRef(session);
@@ -339,19 +389,24 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const activeSession = sessionRef.current;
     if (!activeSession) {
       lastLoadedSessionKeyRef.current = null;
+      setLoadedLocalOwnerId(null);
       setDataset(createEmptyDataset());
       setOutbox([]);
-      setCompetitions([]);
+      setLocalCompetitions([]);
+      setCompMigrationMap({});
+      setActiveInvitation(null);
       setTemplateMeta([]);
       setAllOutboxCounts(await listAllOutboxCountsByOwner());
       return;
     }
-    const [cached, ownerOutbox, counts, comps, tpls] = await Promise.all([
+    const [cached, ownerOutbox, counts, comps, tpls, savedInv, savedMigMap] = await Promise.all([
       loadCachedDataset(activeSession.userId),
       listOutboxForOwner(activeSession.userId),
       listAllOutboxCountsByOwner(),
       loadCompetitions(activeSession.userId),
       loadTemplateMeta(activeSession.userId),
+      loadActiveInvitation(activeSession.userId),
+      loadCompetitionMigrationMap(activeSession.userId),
     ]);
     if (
       sessionRef.current?.userId !== activeSession.userId ||
@@ -362,8 +417,13 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setDataset(applyOutboxOverlayToDataset(cached, ownerOutbox));
     setOutbox(ownerOutbox);
     setAllOutboxCounts(counts);
-    setCompetitions(comps);
+    setLocalCompetitions(comps);
+    setCompMigrationMap(savedMigMap);
+    const validLocalInv =
+      savedInv && new Date(savedInv.expires_at).getTime() > Date.now() ? savedInv : null;
+    setActiveInvitation(validLocalInv);
     setTemplateMeta(tpls);
+    setLoadedLocalOwnerId(activeSession.userId);
   }, []);
 
   const syncNow = useCallback(async () => {
@@ -407,9 +467,50 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         listOutboxForOwner(targetSession.userId),
         listAllOutboxCountsByOwner(),
       ]);
+      if (
+        sessionRef.current?.userId !== targetSession.userId ||
+        sessionRef.current?.slot !== targetSession.slot
+      ) {
+        return;
+      }
       setOutbox(ownerOutbox);
       setAllOutboxCounts(counts);
       lastSyncCompletedAtRef.current = Date.now();
+
+      if (targetSession.role === 'coach') {
+        if (result.dataset.active_pair) {
+          await saveActiveInvitation(targetSession.userId, null);
+          setActiveInvitation(null);
+        } else {
+          try {
+            const [srvInv, localInv] = await Promise.all([
+              fetchActiveInvitationFromServer(targetSession.client, targetSession.userId),
+              loadActiveInvitation(targetSession.userId),
+            ]);
+            if (
+              sessionRef.current?.userId === targetSession.userId &&
+              sessionRef.current?.slot === targetSession.slot
+            ) {
+              if (srvInv && new Date(srvInv.expires_at).getTime() > Date.now()) {
+                const mergedInv: ActiveInvitationInfo = {
+                  id: srvInv.id,
+                  expires_at: srvInv.expires_at,
+                  code: localInv?.id === srvInv.id ? localInv.code : null,
+                };
+                await saveActiveInvitation(targetSession.userId, mergedInv);
+                setActiveInvitation(mergedInv);
+              } else {
+                await saveActiveInvitation(targetSession.userId, null);
+                setActiveInvitation(null);
+              }
+            }
+          } catch {
+            // Keep existing local invitation state on transient fetch issue
+          }
+        }
+      } else {
+        setActiveInvitation(null);
+      }
 
       const remainingConflicts = ownerOutbox.filter((i) => i.status === 'conflict').length;
       const remainingErrors = ownerOutbox.filter((i) => i.status === 'error').length;
@@ -1407,10 +1508,378 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     async (items: LocalCompetitionGoal[]) => {
       if (!session) return;
       await saveCompetitions(session.userId, items);
-      setCompetitions(items);
+      setLocalCompetitions(items);
     },
     [session]
   );
+
+  const createInviteCode = useCallback(async (): Promise<ActiveInvitationInfo> => {
+    const targetSession = sessionRef.current;
+    if (!targetSession) throw new Error('ログインが必要です。');
+    if (targetSession.role !== 'coach') {
+      throw new Error('招待コードの発行はコーチアカウントのみ操作できます。');
+    }
+    if (!getCurrentOnlineStatus()) {
+      throw new Error('オフラインのため招待コードを発行できません。通信状況を確認してください。');
+    }
+    if (dataset.active_pair) {
+      throw new Error('既にペアリング済みのため、新しい招待コードを発行できません。');
+    }
+    setIsPairingBusy(true);
+    try {
+      const created = await createPairInvitationOnServer(targetSession.client, 24);
+      const info: ActiveInvitationInfo = {
+        id: created.id,
+        code: created.code,
+        expires_at: created.expires_at,
+      };
+      await saveActiveInvitation(targetSession.userId, info);
+      if (
+        sessionRef.current?.userId === targetSession.userId &&
+        sessionRef.current?.slot === targetSession.slot
+      ) {
+        setActiveInvitation(info);
+      }
+      return info;
+    } finally {
+      setIsPairingBusy(false);
+    }
+  }, [dataset.active_pair]);
+
+  const cancelInviteCode = useCallback(async (): Promise<void> => {
+    const targetSession = sessionRef.current;
+    if (!targetSession) throw new Error('ログインが必要です。');
+    if (targetSession.role !== 'coach') {
+      throw new Error('招待コードの無効化はコーチアカウントのみ操作できます。');
+    }
+    if (!getCurrentOnlineStatus()) {
+      throw new Error('オフラインのため招待コードを無効化できません。');
+    }
+    if (!activeInvitation) return;
+    setIsPairingBusy(true);
+    try {
+      await cancelPairInvitationOnServer(targetSession.client, activeInvitation.id);
+      await saveActiveInvitation(targetSession.userId, null);
+      if (
+        sessionRef.current?.userId === targetSession.userId &&
+        sessionRef.current?.slot === targetSession.slot
+      ) {
+        setActiveInvitation(null);
+      }
+    } finally {
+      setIsPairingBusy(false);
+    }
+  }, [activeInvitation]);
+
+  const redeemInviteCode = useCallback(
+    async (code: string): Promise<CoachAthletePairRow> => {
+      const targetSession = sessionRef.current;
+      if (!targetSession) throw new Error('ログインが必要です。');
+      if (targetSession.role !== 'athlete') {
+        throw new Error('招待コードの入力は選手アカウントのみ操作できます。');
+      }
+      if (!getCurrentOnlineStatus()) {
+        throw new Error('オフラインのためペアリングを実行できません。通信状況を確認してください。');
+      }
+      setIsPairingBusy(true);
+      try {
+        const pair = await redeemPairInvitationOnServer(targetSession.client, code);
+        await syncNow();
+        return pair;
+      } finally {
+        setIsPairingBusy(false);
+      }
+    },
+    [syncNow]
+  );
+
+  const dissolvePair = useCallback(async (): Promise<void> => {
+    const targetSession = sessionRef.current;
+    if (!targetSession) throw new Error('ログインが必要です。');
+    if (!getCurrentOnlineStatus()) {
+      throw new Error('オフラインのためペアを解除できません。通信状況を確認してください。');
+    }
+    const pair = dataset.active_pair;
+    if (!pair) throw new Error('有効なペアが存在しません。');
+    setIsPairingBusy(true);
+    try {
+      await dissolvePairOnServer(targetSession.client, pair.id);
+      await syncNow();
+    } finally {
+      setIsPairingBusy(false);
+    }
+  }, [dataset.active_pair, syncNow]);
+
+  const addCompetition = useCallback(
+    async (params: { name: string; event_date: string; end_date: string; note: string }) => {
+      if (!session) throw new Error('ログインが必要です。');
+      const trimmedName = params.name.trim();
+      const trimmedNote = params.note.trim();
+      if (!trimmedName || !params.event_date || !params.end_date) {
+        throw new Error('大会名・開始日・終了日は必須です。');
+      }
+      if (params.end_date < params.event_date) {
+        throw new Error('大会終了日は開始日以降の日付を選択してください。');
+      }
+
+      const activePair = dataset.active_pair;
+      if (activePair) {
+        const now = new Date().toISOString();
+        const compId = createUuid();
+        await enqueueAndApply([
+          {
+            queue_id: createUuid(),
+            owner_user_id: session.userId,
+            owner_role: session.role,
+            table_name: 'competitions',
+            client_temp_id: compId,
+            operation: 'insert',
+            expected_revision: null,
+            payload: {
+              pair_id: activePair.id,
+              name: trimmedName,
+              event_date: params.event_date,
+              end_date: params.end_date,
+              note: trimmedNote,
+              is_deleted: false,
+            },
+            status: 'pending',
+            retry_count: 0,
+            last_error: null,
+            created_at: now,
+            updated_at: now,
+          },
+        ]);
+      } else {
+        const next: LocalCompetitionGoal[] = [
+          ...localCompetitions,
+          {
+            id: createUuid(),
+            name: trimmedName,
+            event_date: params.event_date,
+            end_date: params.end_date,
+            note: trimmedNote,
+          },
+        ];
+        await saveCompetitions(session.userId, next);
+        setLocalCompetitions(next);
+      }
+    },
+    [session, dataset.active_pair, enqueueAndApply, localCompetitions]
+  );
+
+  const updateCompetition = useCallback(
+    async (
+      id: string,
+      patch: { name: string; event_date: string; end_date: string; note: string }
+    ) => {
+      if (!session) throw new Error('ログインが必要です。');
+      const trimmedName = patch.name.trim();
+      const trimmedNote = patch.note.trim();
+      if (!trimmedName || !patch.event_date || !patch.end_date) {
+        throw new Error('大会名・開始日・終了日は必須です。');
+      }
+      if (patch.end_date < patch.event_date) {
+        throw new Error('大会終了日は開始日以降の日付を選択してください。');
+      }
+
+      const activePair = dataset.active_pair;
+      if (activePair) {
+        const target = (dataset.competitions ?? []).find(
+          (c) => c.id === id && c.pair_id === activePair.id && !c.is_deleted
+        );
+        if (!target) {
+          throw new Error('編集対象の大会が見つかりません。');
+        }
+        const now = new Date().toISOString();
+        await enqueueAndApply([
+          {
+            queue_id: createUuid(),
+            owner_user_id: session.userId,
+            owner_role: session.role,
+            table_name: 'competitions',
+            client_temp_id: id,
+            operation: 'update',
+            expected_revision: target.revision,
+            payload: {
+              name: trimmedName,
+              event_date: patch.event_date,
+              end_date: patch.end_date,
+              note: trimmedNote,
+            },
+            status: 'pending',
+            retry_count: 0,
+            last_error: null,
+            created_at: now,
+            updated_at: now,
+          },
+        ]);
+      } else {
+        const next = localCompetitions.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                name: trimmedName,
+                event_date: patch.event_date,
+                end_date: patch.end_date,
+                note: trimmedNote,
+              }
+            : c
+        );
+        await saveCompetitions(session.userId, next);
+        setLocalCompetitions(next);
+      }
+    },
+    [session, dataset.active_pair, dataset.competitions, enqueueAndApply, localCompetitions]
+  );
+
+  const removeCompetition = useCallback(
+    async (id: string) => {
+      if (!session) throw new Error('ログインが必要です。');
+      const activePair = dataset.active_pair;
+      if (activePair) {
+        const target = (dataset.competitions ?? []).find(
+          (c) => c.id === id && c.pair_id === activePair.id && !c.is_deleted
+        );
+        if (!target) return;
+        const now = new Date().toISOString();
+        await enqueueAndApply([
+          {
+            queue_id: createUuid(),
+            owner_user_id: session.userId,
+            owner_role: session.role,
+            table_name: 'competitions',
+            client_temp_id: id,
+            operation: 'update',
+            expected_revision: target.revision,
+            payload: {
+              is_deleted: true,
+            },
+            status: 'pending',
+            retry_count: 0,
+            last_error: null,
+            created_at: now,
+            updated_at: now,
+          },
+        ]);
+      } else {
+        const next = localCompetitions.filter((c) => c.id !== id);
+        await saveCompetitions(session.userId, next);
+        setLocalCompetitions(next);
+      }
+    },
+    [session, dataset.active_pair, dataset.competitions, enqueueAndApply, localCompetitions]
+  );
+
+  // Lossless automatic migration of local_meta competitions when paired
+  useEffect(() => {
+    const activePair = dataset.active_pair;
+    if (
+      !session ||
+      !activePair ||
+      loadedLocalOwnerId !== session.userId ||
+      localCompetitions.length === 0 ||
+      migratingCompsRef.current
+    ) {
+      return;
+    }
+
+    const activePairId = activePair.id;
+    const ownerUserId = session.userId;
+    const ownerRole = session.role;
+    const outboxTargetIds = new Set(
+      outbox.filter((q) => q.table_name === 'competitions').map((q) => q.client_temp_id)
+    );
+    const serverSyncedCompetitions = (dataset.competitions ?? []).filter(
+      (c) => !outboxTargetIds.has(c.id)
+    );
+
+    const plan = reconcileLocalCompetitionsWithPair({
+      userId: ownerUserId,
+      role: ownerRole,
+      activePairId,
+      localCompetitions,
+      serverSyncedCompetitions,
+      outbox,
+      migrationMap: compMigrationMap,
+    });
+
+    if (!plan.migrationMapChanged && plan.outboxToEnqueue.length === 0) {
+      return;
+    }
+
+    migratingCompsRef.current = true;
+    void (async () => {
+      try {
+        if (plan.migrationMapChanged) {
+          await saveCompetitionMigrationMap(ownerUserId, plan.nextMigrationMap);
+          if (sessionRef.current?.userId === ownerUserId) {
+            setCompMigrationMap(plan.nextMigrationMap);
+          }
+        }
+        if (plan.outboxToEnqueue.length > 0) {
+          await enqueueOutboxBatch(
+            plan.outboxToEnqueue.map((item) => ({ item, mode: 'raw' as const }))
+          );
+          await reloadLocalForSession();
+          const isVisible =
+            typeof document === 'undefined' || document.visibilityState === 'visible';
+          if (getCurrentOnlineStatus() && isVisible) {
+            void syncNow();
+          }
+        }
+      } finally {
+        migratingCompsRef.current = false;
+      }
+    })();
+  }, [
+    session,
+    loadedLocalOwnerId,
+    dataset.active_pair,
+    dataset.competitions,
+    localCompetitions,
+    outbox,
+    compMigrationMap,
+    reloadLocalForSession,
+    syncNow,
+  ]);
+
+  const activePair = dataset.active_pair ?? null;
+
+  const competitions = useMemo<CompetitionViewItem[]>(() => {
+    if (activePair) {
+      return (dataset.competitions ?? [])
+        .filter((c) => !c.is_deleted && c.pair_id === activePair.id)
+        .sort(
+          (a, b) =>
+            a.event_date.localeCompare(b.event_date) ||
+            a.created_at.localeCompare(b.created_at)
+        )
+        .map((c) => {
+          const syncInfo = getRecordSyncState(outbox, [c.id]);
+          return {
+            id: c.id,
+            name: c.name,
+            event_date: c.event_date,
+            end_date: c.end_date ?? undefined,
+            note: c.note,
+            pair_id: c.pair_id,
+            revision: c.revision,
+            created_by: c.created_by,
+            updated_by: c.updated_by,
+            syncState: syncInfo.state,
+            syncError: syncInfo.errorMessage,
+          };
+        });
+    }
+    return [...localCompetitions]
+      .sort((a, b) => a.event_date.localeCompare(b.event_date))
+      .map((c) => ({
+        ...c,
+        syncState: 'synced' as const,
+        syncError: null,
+      }));
+  }, [activePair, dataset.competitions, outbox, localCompetitions]);
 
   const toggleTemplateFlag = useCallback(
     async (menuId: string, isTemplate: boolean, plannedDate?: string) => {
@@ -1475,6 +1944,9 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       outbox,
       allOutboxCounts,
       competitions,
+      activePair,
+      activeInvitation,
+      isPairingBusy,
       templateMeta,
       isSyncing,
       isUpdatingProfile,
@@ -1485,6 +1957,10 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       errorItems,
       syncNow,
       updateMyDisplayName,
+      createInviteCode,
+      cancelInviteCode,
+      redeemInviteCode,
+      dissolvePair,
       createMenu,
       reviseMenu,
       updateMenuStatus,
@@ -1504,6 +1980,9 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       retryAllErroredItems,
       discardOutboxItem,
       discardOutboxWithDependents,
+      addCompetition,
+      updateCompetition,
+      removeCompetition,
       saveCompetitionsList,
       toggleTemplateFlag,
       exportJsonBackup,
@@ -1515,6 +1994,9 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       outbox,
       allOutboxCounts,
       competitions,
+      activePair,
+      activeInvitation,
+      isPairingBusy,
       templateMeta,
       isSyncing,
       isUpdatingProfile,
@@ -1525,6 +2007,10 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       errorItems,
       syncNow,
       updateMyDisplayName,
+      createInviteCode,
+      cancelInviteCode,
+      redeemInviteCode,
+      dissolvePair,
       createMenu,
       reviseMenu,
       updateMenuStatus,
@@ -1544,6 +2030,9 @@ export const SwimDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       retryAllErroredItems,
       discardOutboxItem,
       discardOutboxWithDependents,
+      addCompetition,
+      updateCompetition,
+      removeCompetition,
       saveCompetitionsList,
       toggleTemplateFlag,
       exportJsonBackup,

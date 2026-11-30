@@ -2,13 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { Award, BarChart3, Calendar, Flame, TrendingUp } from 'lucide-react';
 import { useSwimData } from '../../hooks/useSwimData';
 import { INTENSITY_LEVELS, STROKE_TYPES } from '../../types/database';
-import { getDaysUntilJst, getTodayJst } from '../../utils/dateJst';
+import {
+  getCompetitionScheduleStatus,
+  getTodayJst,
+} from '../../utils/dateJst';
 import {
   calculateMenuMetrics,
   formatDistanceM,
   formatTimeMs,
 } from '../../utils/swimCalculations';
 import { computeAnalyticsSummary } from '../../utils/analyticsCalculations';
+import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
 export const AnalyticsPage: React.FC = () => {
   const { dataset, competitions } = useSwimData();
@@ -129,7 +133,7 @@ export const AnalyticsPage: React.FC = () => {
   const upcomingComps = useMemo(
     () =>
       competitions
-        .filter((c) => c.event_date >= today)
+        .filter((c) => (c.end_date || c.event_date) >= today)
         .sort((a, b) => a.event_date.localeCompare(b.event_date)),
     [competitions, today]
   );
@@ -379,20 +383,31 @@ export const AnalyticsPage: React.FC = () => {
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {upcomingComps.map((c) => {
-              const daysLeft = getDaysUntilJst(c.event_date, today);
+              const status = getCompetitionScheduleStatus(c.event_date, c.end_date, today);
               return (
                 <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-semibold text-[#0b1f3a] dark:text-slate-100">
-                      {c.name}
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-[#0b1f3a] dark:text-slate-100">
+                        {c.name}
+                      </span>
+                      {c.syncState && c.syncState !== 'synced' && (
+                        <SyncStatusBadge state={c.syncState} compact />
+                      )}
                     </div>
                     <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                      {c.event_date} {c.note ? `· ${c.note}` : ''}
+                      {status.dateRangeLabel} {c.note ? `· ${c.note}` : ''}
                     </div>
                   </div>
-                  <div className="font-mono-num text-lg font-bold text-[#0077b6] dark:text-[#38bdf8]">
-                    あと {daysLeft}日
-                  </div>
+                  {status.status === 'ongoing' ? (
+                    <div className="font-bold text-base text-emerald-600 dark:text-emerald-400 shrink-0">
+                      開催中
+                    </div>
+                  ) : (
+                    <div className="font-mono-num text-lg font-bold text-[#0077b6] dark:text-[#38bdf8] shrink-0">
+                      あと {status.daysUntilStart}日
+                    </div>
+                  )}
                 </div>
               );
             })}

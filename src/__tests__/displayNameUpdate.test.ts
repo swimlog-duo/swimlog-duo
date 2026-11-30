@@ -42,6 +42,8 @@ function makeSnapshot(overrides: Partial<AppDatasetSnapshot> = {}): AppDatasetSn
     set_results: [],
     record_history: [],
     coach_comments: [],
+    competitions: [],
+    active_pair: null,
     last_synced_at: '2026-11-24T00:00:00Z',
     ...overrides,
   };

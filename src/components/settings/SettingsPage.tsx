@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
+  Edit2,
+  Link2,
   LogOut,
   Plus,
   RefreshCw,
   Save,
   Trash2,
+  Unlink,
   Upload,
   X,
 } from 'lucide-react';
@@ -16,16 +21,25 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSwimData } from '../../hooks/useSwimData';
 import type { BackupImportPreview } from '../../lib/offlineDb';
 import { getOutboxDependentItems } from '../../lib/outboxOverlay';
-import type { AccountSlot, OutboxItem, SwimlogBackupBundle } from '../../types/domain';
-import { formatIsoToJstDateTime, getTodayJst } from '../../utils/dateJst';
+import type {
+  AccountSlot,
+  CompetitionViewItem,
+  OutboxItem,
+  SwimlogBackupBundle,
+} from '../../types/domain';
+import {
+  formatIsoToJstDateTime,
+  getCompetitionScheduleStatus,
+  getTodayJst,
+} from '../../utils/dateJst';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   normalizeDisplayName,
   validateDisplayNameInput,
 } from '../../utils/displayName';
-import { createUuid } from '../../utils/swimCalculations';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { ConflictResolverModal } from '../sync/ConflictResolverModal';
+import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
 function formatOutboxTableLabel(tableName: OutboxItem['table_name']): string {
   switch (tableName) {
@@ -41,6 +55,8 @@ function formatOutboxTableLabel(tableName: OutboxItem['table_name']): string {
       return 'メニュー内容';
     case 'coach_comments':
       return 'コーチコメント';
+    case 'competitions':
+      return '大会予定';
     default:
       return '練習データ';
   }
@@ -88,19 +104,29 @@ export const SettingsPage: React.FC = () => {
   const { activeSlot, session, slotMetas, switchSlot, signOutSlot, updatePassword } = useAuth();
   const isOnline = useOnlineStatus();
   const {
+    dataset,
     outbox,
     allOutboxCounts,
     competitions,
+    activePair,
+    activeInvitation,
+    isPairingBusy,
     isSyncing,
     isUpdatingProfile,
     lastSyncMessage,
     errorItems,
     syncNow,
     updateMyDisplayName,
+    createInviteCode,
+    cancelInviteCode,
+    redeemInviteCode,
+    dissolvePair,
     retryErroredItem,
     retryAllErroredItems,
     discardOutboxWithDependents,
-    saveCompetitionsList,
+    addCompetition,
+    updateCompetition,
+    removeCompetition,
     exportJsonBackup,
     previewJsonBackup,
     importJsonBackup,
@@ -110,9 +136,22 @@ export const SettingsPage: React.FC = () => {
   const [profileSaveMessage, setProfileSaveMessage] = useState<string | null>(null);
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
 
+  const [inviteInput, setInviteInput] = useState('');
+  const [pairingMessage, setPairingMessage] = useState<string | null>(null);
+  const [pairingError, setPairingError] = useState<string | null>(null);
+  const [copiedInviteCode, setCopiedInviteCode] = useState(false);
+  const [confirmDissolvePair, setConfirmDissolvePair] = useState(false);
+
   const [compName, setCompName] = useState('');
-  const [compDate, setCompDate] = useState('');
+  const [compStartDate, setCompStartDate] = useState('');
+  const [compEndDate, setCompEndDate] = useState('');
   const [compNote, setCompNote] = useState('');
+  const [compError, setCompError] = useState<string | null>(null);
+  const [editingCompId, setEditingCompId] = useState<string | null>(null);
+  const [editCompName, setEditCompName] = useState('');
+  const [editCompStartDate, setEditCompStartDate] = useState('');
+  const [editCompEndDate, setEditCompEndDate] = useState('');
+  const [editCompNote, setEditCompNote] = useState('');
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<{
@@ -131,6 +170,13 @@ export const SettingsPage: React.FC = () => {
   useEffect(() => {
     setProfileSaveMessage(null);
     setProfileSaveError(null);
+    setPairingMessage(null);
+    setPairingError(null);
+    setCopiedInviteCode(false);
+    setConfirmDissolvePair(false);
+    setInviteInput('');
+    setCompError(null);
+    setEditingCompId(null);
   }, [session?.slot, session?.userId]);
 
   useEffect(() => {
@@ -192,26 +238,148 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
+  const handleCreateInviteCode = async () => {
+    setPairingMessage(null);
+    setPairingError(null);
+    setCopiedInviteCode(false);
+    try {
+      await createInviteCode();
+      setPairingMessage('招待コードを発行しました（有効期限: 24時間）。選手へ共有してください。');
+    } catch (err) {
+      setPairingError(err instanceof Error ? err.message : '招待コードの発行に失敗しました。');
+    }
+  };
+
+  const handleCancelInviteCode = async () => {
+    setPairingMessage(null);
+    setPairingError(null);
+    setCopiedInviteCode(false);
+    try {
+      await cancelInviteCode();
+      setPairingMessage('招待コードを無効化しました。');
+    } catch (err) {
+      setPairingError(err instanceof Error ? err.message : '招待コードの無効化に失敗しました。');
+    }
+  };
+
+  const handleCopyInviteCode = async (code: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      }
+      setCopiedInviteCode(true);
+      window.setTimeout(() => setCopiedInviteCode(false), 2000);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  };
+
+  const handleRedeemInviteCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPairingMessage(null);
+    setPairingError(null);
+    try {
+      await redeemInviteCode(inviteInput);
+      setInviteInput('');
+      setPairingMessage('ペアリングが完了しました。大会予定の共有が有効になりました。');
+    } catch (err) {
+      setPairingError(err instanceof Error ? err.message : 'ペアリングに失敗しました。');
+    }
+  };
+
+  const handleDissolvePair = async () => {
+    setPairingMessage(null);
+    setPairingError(null);
+    try {
+      await dissolvePair();
+      setConfirmDissolvePair(false);
+      setPairingMessage('ペアを解除しました。');
+    } catch (err) {
+      setPairingError(err instanceof Error ? err.message : 'ペアの解除に失敗しました。');
+    }
+  };
+
+  const handleStartDateChange = (val: string) => {
+    setCompStartDate(val);
+    if (compEndDate && compEndDate < val) {
+      setCompEndDate('');
+    }
+  };
+
   const handleAddCompetition = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!compName.trim() || !compDate) return;
-    await saveCompetitionsList([
-      ...competitions,
-      {
-        id: createUuid(),
+    setCompError(null);
+    if (!compName.trim() || !compStartDate || !compEndDate) return;
+    if (compEndDate < compStartDate) return;
+    try {
+      await addCompetition({
         name: compName.trim(),
-        event_date: compDate,
+        event_date: compStartDate,
+        end_date: compEndDate,
         note: compNote.trim(),
-      },
-    ]);
-    setCompName('');
-    setCompDate('');
-    setCompNote('');
+      });
+      setCompName('');
+      setCompStartDate('');
+      setCompEndDate('');
+      setCompNote('');
+    } catch (err) {
+      setCompError(err instanceof Error ? err.message : '大会予定の登録に失敗しました。');
+    }
+  };
+
+  const startEditCompetition = (comp: CompetitionViewItem) => {
+    setCompError(null);
+    setEditingCompId(comp.id);
+    setEditCompName(comp.name);
+    setEditCompStartDate(comp.event_date);
+    setEditCompEndDate(comp.end_date ?? comp.event_date);
+    setEditCompNote(comp.note ?? '');
+  };
+
+  const handleEditStartDateChange = (val: string) => {
+    setEditCompStartDate(val);
+    if (editCompEndDate && editCompEndDate < val) {
+      setEditCompEndDate(val);
+    }
+  };
+
+  const handleSaveEditCompetition = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCompId) return;
+    setCompError(null);
+    try {
+      await updateCompetition(editingCompId, {
+        name: editCompName.trim(),
+        event_date: editCompStartDate,
+        end_date: editCompEndDate,
+        note: editCompNote.trim(),
+      });
+      setEditingCompId(null);
+    } catch (err) {
+      setCompError(err instanceof Error ? err.message : '大会予定の更新に失敗しました。');
+    }
   };
 
   const handleRemoveCompetition = async (id: string) => {
-    await saveCompetitionsList(competitions.filter((c) => c.id !== id));
+    setCompError(null);
+    try {
+      await removeCompetition(id);
+      if (editingCompId === id) {
+        setEditingCompId(null);
+      }
+    } catch (err) {
+      setCompError(err instanceof Error ? err.message : '大会予定の削除に失敗しました。');
+    }
   };
+
+  const partnerDisplayLabel = (() => {
+    if (!activePair || !session) return '';
+    const partnerId = session.role === 'coach' ? activePair.athlete_id : activePair.coach_id;
+    const partnerProfile = dataset.profiles.find((p) => p.id === partnerId);
+    const clean = normalizeDisplayName(partnerProfile?.display_name ?? '');
+    if (clean) return clean;
+    return session.role === 'coach' ? '選手' : 'コーチ';
+  })();
 
   const handleExportBackup = async () => {
     setBackupMessage(null);
@@ -687,18 +855,241 @@ export const SettingsPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Duo Pairing Management */}
+      {session && (
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+                コーチ・選手のペアリング
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                コーチ1人と選手1人を紐づけて大会カウントダウンを双方向に共有します。
+              </p>
+            </div>
+            {activePair && (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Link2 className="h-3.5 w-3.5" />
+                <span>ペアリング中</span>
+              </span>
+            )}
+          </div>
+
+          {!isOnline && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              オフラインのためペアリング操作（招待コード発行・参加・解除）はできません。オンライン時に操作してください。
+            </p>
+          )}
+          {pairingError && (
+            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              {pairingError}
+            </p>
+          )}
+          {pairingMessage && (
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{pairingMessage}</span>
+            </p>
+          )}
+
+          {activePair ? (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#07111e]/50 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    接続中の{session.role === 'coach' ? '選手' : 'コーチ'}
+                  </div>
+                  <div className="text-sm font-bold text-[#0b1f3a] dark:text-slate-50">
+                    {partnerDisplayLabel}
+                  </div>
+                  <div className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                    接続日時: {formatIsoToJstDateTime(activePair.created_at)}
+                  </div>
+                </div>
+
+                {!confirmDissolvePair && (
+                  <button
+                    type="button"
+                    disabled={!isOnline || isPairingBusy || isSyncing}
+                    onClick={() => setConfirmDissolvePair(true)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:bg-[#0e1b2e] dark:text-rose-300 dark:hover:bg-rose-950/40"
+                  >
+                    <Unlink className="h-3.5 w-3.5" />
+                    <span>ペアを解除</span>
+                  </button>
+                )}
+              </div>
+
+              {confirmDissolvePair && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 space-y-2.5">
+                  <p className="font-semibold">
+                    ペアを解除すると双方から共有中の大会予定が見えなくなります（過去の大会データは保護されます）。よろしいですか？
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={!isOnline || isPairingBusy}
+                      onClick={() => void handleDissolvePair()}
+                      className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      {isPairingBusy ? '解除中...' : '解除を確定'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPairingBusy}
+                      onClick={() => setConfirmDissolvePair(false)}
+                      className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0e1b2e] dark:text-slate-200"
+                    >
+                      キャンセル
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : session.role === 'coach' ? (
+            <div className="space-y-3">
+              {activeInvitation ? (
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-800 dark:bg-sky-950/30 space-y-3">
+                  {activeInvitation.code ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          選手に伝える招待コード（1回限り・24時間有効）
+                        </div>
+                        <div
+                          data-testid="active-invite-code"
+                          className="mt-1 font-mono-num text-2xl font-extrabold tracking-widest text-[#0077b6] dark:text-[#38bdf8]"
+                        >
+                          {activeInvitation.code}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyInviteCode(activeInvitation.code!)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-[#0b1f3a] hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0e1b2e] dark:text-slate-100"
+                      >
+                        {copiedInviteCode ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>コピー済み</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>コードをコピー</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-700 dark:text-slate-200">
+                      別の端末で発行済みの有効な招待コードがあります（セキュリティ保護のためコード文字列は発行端末のみ表示）。別の端末で使う場合は再発行してください。
+                    </p>
+                  )}
+
+                  <div className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                    有効期限（日本時間）: {formatIsoToJstDateTime(activeInvitation.expires_at)}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={!isOnline || isPairingBusy}
+                      onClick={() => void handleCreateInviteCode()}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a]"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${isPairingBusy ? 'animate-spin' : ''}`} />
+                      <span>コードを再発行</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!isOnline || isPairingBusy}
+                      onClick={() => void handleCancelInviteCode()}
+                      className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-[#0e1b2e] dark:text-slate-200"
+                    >
+                      招待コードを無効化
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <button
+                    type="button"
+                    disabled={!isOnline || isPairingBusy}
+                    onClick={() => void handleCreateInviteCode()}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a]"
+                  >
+                    <Link2 className="h-4 w-4" />
+                    <span>{isPairingBusy ? '発行中...' : '招待コードを発行'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleRedeemInviteCode} className="space-y-2">
+              <label
+                htmlFor="pair-invite-code-input"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                コーチの招待コード（6〜8桁の英数字）
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="pair-invite-code-input"
+                  type="text"
+                  maxLength={12}
+                  value={inviteInput}
+                  onChange={(e) => {
+                    setInviteInput(e.target.value.toUpperCase());
+                    if (pairingError) setPairingError(null);
+                    if (pairingMessage) setPairingMessage(null);
+                  }}
+                  placeholder="例: ABCD2345"
+                  className="flex-1 min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm tracking-widest uppercase text-[#0b1f3a] dark:border-slate-700 dark:bg-[#07111e] dark:text-slate-50"
+                />
+                <button
+                  type="submit"
+                  disabled={!isOnline || isPairingBusy || inviteInput.trim().length < 6}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a] whitespace-nowrap"
+                >
+                  <Link2 className="h-4 w-4" />
+                  <span>{isPairingBusy ? '接続中...' : 'ペアリングする'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+
       {/* Competition Countdown */}
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
-        <div>
-          <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
-            大会カウントダウン
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            ホームと分析画面に表示する大会日程を登録できます。
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+              大会カウントダウン
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              ホームと分析画面に表示する大会日程を登録・編集できます。
+            </p>
+          </div>
+          {activePair ? (
+            <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-[#0077b6] dark:border-sky-800 dark:bg-sky-950/60 dark:text-[#38bdf8]">
+              ペア共有中（コーチ・選手双方が編集可能）
+            </span>
+          ) : (
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-[#07111e] dark:text-slate-300">
+              この端末のみ（ペアリング後に自動共有）
+            </span>
+          )}
         </div>
 
-        <form onSubmit={handleAddCompetition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        {compError && (
+          <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            {compError}
+          </p>
+        )}
+
+        <form onSubmit={handleAddCompetition} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div>
             <label
               htmlFor="comp-name-input"
@@ -718,17 +1109,34 @@ export const SettingsPage: React.FC = () => {
           </div>
           <div>
             <label
-              htmlFor="comp-date-input"
+              htmlFor="comp-start-date-input"
               className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              大会開催日（必須）
+              大会開始日（必須）
             </label>
             <input
-              id="comp-date-input"
+              id="comp-start-date-input"
               type="date"
               required
-              value={compDate}
-              onChange={(e) => setCompDate(e.target.value)}
+              value={compStartDate}
+              onChange={(e) => handleStartDateChange(e.target.value)}
+              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#07111e]"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="comp-end-date-input"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              大会終了日（必須）
+            </label>
+            <input
+              id="comp-end-date-input"
+              type="date"
+              required
+              min={compStartDate || undefined}
+              value={compEndDate}
+              onChange={(e) => setCompEndDate(e.target.value)}
               className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#07111e]"
             />
           </div>
@@ -759,24 +1167,176 @@ export const SettingsPage: React.FC = () => {
 
         {competitions.length > 0 && (
           <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-            {competitions.map((c) => (
-              <div key={c.id} className="py-2 flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-[#0b1f3a] dark:text-slate-100">{c.name}</span>{' '}
-                  <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                    ({c.event_date})
-                  </span>
+            {competitions.map((c) => {
+              const status = getCompetitionScheduleStatus(c.event_date, c.end_date, getTodayJst());
+              const isEditing = editingCompId === c.id;
+              const conflictItem =
+                c.syncState === 'conflict'
+                  ? outbox.find(
+                      (i) =>
+                        i.table_name === 'competitions' &&
+                        i.client_temp_id === c.id &&
+                        i.status === 'conflict'
+                    ) ?? null
+                  : null;
+
+              if (isEditing) {
+                return (
+                  <form
+                    key={c.id}
+                    onSubmit={handleSaveEditCompetition}
+                    className="py-3 space-y-3 rounded-xl bg-slate-50/70 p-3 dark:bg-[#07111e]/50"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <div>
+                        <label
+                          htmlFor={`edit-comp-name-${c.id}`}
+                          className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                        >
+                          大会名（必須）
+                        </label>
+                        <input
+                          id={`edit-comp-name-${c.id}`}
+                          type="text"
+                          required
+                          value={editCompName}
+                          onChange={(e) => setEditCompName(e.target.value)}
+                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`edit-comp-start-${c.id}`}
+                          className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                        >
+                          開始日（必須）
+                        </label>
+                        <input
+                          id={`edit-comp-start-${c.id}`}
+                          type="date"
+                          required
+                          value={editCompStartDate}
+                          onChange={(e) => handleEditStartDateChange(e.target.value)}
+                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`edit-comp-end-${c.id}`}
+                          className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                        >
+                          終了日（必須）
+                        </label>
+                        <input
+                          id={`edit-comp-end-${c.id}`}
+                          type="date"
+                          required
+                          min={editCompStartDate || undefined}
+                          value={editCompEndDate}
+                          onChange={(e) => setEditCompEndDate(e.target.value)}
+                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`edit-comp-note-${c.id}`}
+                          className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                        >
+                          目標メモ（任意）
+                        </label>
+                        <input
+                          id={`edit-comp-note-${c.id}`}
+                          type="text"
+                          value={editCompNote}
+                          onChange={(e) => setEditCompNote(e.target.value)}
+                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCompId(null)}
+                        className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0e1b2e] dark:text-slate-200"
+                      >
+                        キャンセル
+                      </button>
+                      <button
+                        type="submit"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a]"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        <span>変更を保存</span>
+                      </button>
+                    </div>
+                  </form>
+                );
+              }
+
+              return (
+                <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[#0b1f3a] dark:text-slate-100 break-words">
+                        {c.name}
+                      </span>
+                      {status.status === 'ongoing' ? (
+                        <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          開催中
+                        </span>
+                      ) : status.status === 'past' ? (
+                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          終了
+                        </span>
+                      ) : (
+                        <span className="font-mono-num text-xs font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+                          あと{status.daysUntilStart}日
+                        </span>
+                      )}
+                      {c.syncState && c.syncState !== 'synced' && (
+                        <SyncStatusBadge state={c.syncState} compact />
+                      )}
+                    </div>
+                    <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400 break-words">
+                      {status.dateRangeLabel} {c.note ? `· ${c.note}` : ''}
+                    </div>
+                    {c.syncError && (
+                      <div className="text-[11px] text-rose-600 dark:text-rose-400 break-words">
+                        {c.syncError}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {conflictItem && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedConflict(conflictItem)}
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <span>競合解決</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => startEditCompetition(c)}
+                      aria-label="大会を編集"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-[#0077b6] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-[#38bdf8]"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveCompetition(c.id)}
+                      aria-label="大会を削除"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleRemoveCompetition(c.id)}
-                  aria-label="大会を削除"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
