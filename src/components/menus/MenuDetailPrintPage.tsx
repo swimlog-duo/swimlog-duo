@@ -9,10 +9,8 @@ import {
   calculateMenuMetrics,
   computeMenuCircleInterval,
   computeRowDistance,
-  deriveMenuStatus,
   formatCircleDurationLabel,
   formatDistanceM,
-  formatMenuStatusLabel,
 } from '../../utils/swimCalculations';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
@@ -39,15 +37,11 @@ export const MenuDetailPrintPage: React.FC = () => {
     [dataset.menu_versions, menuId]
   );
 
-  const [selectedVersionId, setSelectedVersionId] = useState<string>('');
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
-  const activeVersion = useMemo(() => {
-    if (versions.length === 0) return null;
-    return versions.find((v) => v.id === selectedVersionId) ?? versions[0];
-  }, [versions, selectedVersionId]);
+  const activeVersion = versions[0] ?? null;
 
   const syncInfo = useMemo(
     () =>
@@ -82,7 +76,6 @@ export const MenuDetailPrintPage: React.FC = () => {
   const rows = activeVersion.content?.rows ?? [];
   const metrics = calculateMenuMetrics(rows);
   const circleInterval = computeMenuCircleInterval(rows);
-  const status = deriveMenuStatus(menu, dataset.menu_status_history);
 
   return (
     <div className="space-y-5">
@@ -118,32 +111,15 @@ export const MenuDetailPrintPage: React.FC = () => {
 
       {/* Control Toolbar (Hidden in Print) */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e]">
-        <div className="flex flex-wrap items-center gap-2">
-          <label
-            htmlFor="menu-version-select"
-            className="text-xs font-semibold text-slate-600 dark:text-slate-300"
-          >
-            表示する版
-          </label>
-          <select
-            id="menu-version-select"
-            value={activeVersion.id}
-            onChange={(e) => setSelectedVersionId(e.target.value)}
-            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-mono-num dark:border-slate-700 dark:bg-[#07111e]"
-          >
-            {versions.map((v) => (
-              <option key={v.id} value={v.id}>
-                v{v.version_no} ({formatIsoToJstDate(v.created_at)})
-              </option>
-            ))}
-          </select>
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            状態: {formatMenuStatusLabel(status)}
+        {menu.is_archived ? (
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            アーカイブ済み
           </span>
-          <SyncStatusBadge state={syncInfo.state} />
-        </div>
+        ) : (
+          <span className="sr-only">メニュー操作</span>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           <button
             type="button"
             onClick={() => window.print()}
@@ -240,8 +216,6 @@ export const MenuDetailPrintPage: React.FC = () => {
             </span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
-            <span>第{activeVersion.version_no}版</span>
-            <span aria-hidden="true">·</span>
             <span>作成日 {formatIsoToJstDate(activeVersion.created_at)}</span>
             {metrics.byIntensity.map((b) => (
               <span key={b.intensity}>

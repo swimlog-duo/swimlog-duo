@@ -27,6 +27,10 @@ import {
   formatMenuStatusLabel,
   formatTimeMs,
 } from '../../utils/swimCalculations';
+import {
+  formatCompetitionGoalNote,
+  getLatestAthleteComment,
+} from '../../utils/homeInsights';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
 export const HomePage: React.FC = () => {
@@ -113,12 +117,24 @@ export const HomePage: React.FC = () => {
     return { ...target, schedule };
   }, [competitions, todayJst]);
 
+  const nextCompetitionNote = useMemo(
+    () => formatCompetitionGoalNote(nextCompetition?.note),
+    [nextCompetition?.note]
+  );
+
+  const latestAthleteComment = useMemo(
+    () => (isCoach ? getLatestAthleteComment(dataset) : null),
+    [isCoach, dataset]
+  );
+
   const recentComments = useMemo(
     () =>
-      [...dataset.coach_comments]
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .slice(0, 3),
-    [dataset.coach_comments]
+      !isCoach
+        ? [...dataset.coach_comments]
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .slice(0, 3)
+        : [],
+    [isCoach, dataset.coach_comments]
   );
 
   return (
@@ -213,7 +229,7 @@ export const HomePage: React.FC = () => {
 
         <Link
           to="/settings"
-          className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-[#0077b6] hover:shadow-md dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1"
+          className="group min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-[#0077b6] hover:shadow-md dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1"
         >
           <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-slate-400">
             <span>次の大会まで</span>
@@ -242,6 +258,11 @@ export const HomePage: React.FC = () => {
                 <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
                   {nextCompetition.schedule.dateRangeLabel}
                 </p>
+                {nextCompetitionNote && (
+                  <p className="pt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300 whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                    {nextCompetitionNote}
+                  </p>
+                )}
               </div>
             </>
           ) : (
@@ -314,10 +335,8 @@ export const HomePage: React.FC = () => {
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
                           <span className="font-semibold text-[#0077b6] dark:text-[#38bdf8]">
-                            v{ver?.version_no ?? 1}
+                            {formatDistanceM(metrics.totalDistanceM)}
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{formatDistanceM(metrics.totalDistanceM)}</span>
                           <span aria-hidden="true">·</span>
                           <span>{statusLabel}</span>
                         </div>
@@ -418,34 +437,70 @@ export const HomePage: React.FC = () => {
         </section>
       </div>
 
-      {/* Latest Coach Comments */}
-      {recentComments.length > 0 && (
+      {/* Latest Comment Section (Role-specific) */}
+      {isCoach ? (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0077b6] dark:text-[#38bdf8]">
               <MessageSquare className="h-5 w-5" />
             </div>
             <h2 className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50">
-              最新のコーチコメント
+              選手の最新コメント
             </h2>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
-            {recentComments.map((c) => {
-              const entry = activeEntries.find((e) => e.id === c.entry_id);
-              const ver = entry ? versionById.get(entry.menu_version_id) : undefined;
-              return (
-                <div key={c.id} className="py-3 text-sm space-y-1">
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
-                    {ver?.title ?? '練習記録'} · {formatIsoToJstDate(c.created_at)}
-                  </div>
-                  <p className="text-slate-800 dark:text-slate-200 font-medium">
-                    {c.body}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+          {latestAthleteComment ? (
+            <Link
+              to={`/logs/day/${latestAthleteComment.dayId}`}
+              className="block rounded-2xl border border-slate-100 bg-slate-50/70 p-4 transition hover:border-[#0077b6]/40 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#07111e]/60 dark:hover:border-[#38bdf8]/40 space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-mono-num font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+                  {formatYmdWithWeekdayJst(latestAthleteComment.practiceDate)}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200 break-words [overflow-wrap:anywhere]">
+                  {latestAthleteComment.menuTitle}
+                </span>
+              </div>
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200 whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                {latestAthleteComment.body}
+              </p>
+            </Link>
+          ) : (
+            <p className="py-4 text-sm text-slate-500 dark:text-slate-400">
+              選手コメントはまだありません
+            </p>
+          )}
         </section>
+      ) : (
+        recentComments.length > 0 && (
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0077b6] dark:text-[#38bdf8]">
+                <MessageSquare className="h-5 w-5" />
+              </div>
+              <h2 className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50">
+                最新のコーチコメント
+              </h2>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+              {recentComments.map((c) => {
+                const entry = activeEntries.find((e) => e.id === c.entry_id);
+                const ver = entry ? versionById.get(entry.menu_version_id) : undefined;
+                return (
+                  <div key={c.id} className="py-3 text-sm space-y-1">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
+                      {ver?.title ?? '練習記録'} · {formatIsoToJstDate(c.created_at)}
+                    </div>
+                    <p className="text-slate-800 dark:text-slate-200 font-medium">
+                      {c.body}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )
       )}
     </div>
   );

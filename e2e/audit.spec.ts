@@ -267,7 +267,10 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByRole('heading', { name: '練習メニューを編集' })).toBeVisible();
     await page.locator('#menu-title').fill('2026-11-25 スプリント強化メニュー v2');
     await page.getByRole('button', { name: '変更を保存' }).click();
-    await expect(page.getByText('第2版')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '2026-11-25 スプリント強化メニュー v2' })).toBeVisible();
+    await expect(page.locator('#menu-version-select')).toHaveCount(0);
+    await expect(page.getByText('第2版')).toHaveCount(0);
+    await expect(page.getByText('表示する版')).toHaveCount(0);
 
     // Toggle share -> unshare -> share (status history stays hidden in UI)
     await page.getByRole('button', { name: '非共有にする' }).click();
@@ -707,7 +710,9 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByRole('heading', { name: '練習メニューを編集' })).toBeVisible();
     await page.locator('#menu-title').fill('連携テスト用 スプリント強化 v2');
     await page.getByRole('button', { name: '変更を保存' }).click();
-    await expect(page.getByText('第2版')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '連携テスト用 スプリント強化 v2' })).toBeVisible();
+    await expect(page.locator('#menu-version-select')).toHaveCount(0);
+    await expect(page.getByText('第2版')).toHaveCount(0);
 
     // 3. メニューの共有
     const shareButton = page.getByRole('button', { name: '共有中にする' });
@@ -1276,7 +1281,9 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await page.locator('input[id$="-distance"]').first().fill('200');
     await page.locator('input[id$="-hr"]').first().fill('~20');
     await page.getByRole('button', { name: '変更を保存' }).click();
-    await expect(page.getByText('第2版')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Phase1 統合確認メニュー v2' })).toBeVisible();
+    await expect(page.locator('#menu-version-select')).toHaveCount(0);
+    await expect(page.getByText('第2版')).toHaveCount(0);
     await expect(page.getByText(/HR ~20/).first()).toBeVisible();
 
     // Switch to Athlete -> sync -> menu list shows v2, BUT historical practice log STILL preserves v1!
@@ -2027,6 +2034,171 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
 
     await assertCleanRuntime(consoleErrors, pageErrors, context);
   });
+
+  test('20. ホーム改善（大会目標メモ表示・コーチ側の選手最新コメント表示・選手側コーチコメント維持）＆モバイル/ダーク横スクロールなし', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // 1. コーチがログインし、ペアリング用招待コードを発行。初期状態では「選手コメントはまだありません」が表示される
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await expect(page.getByRole('heading', { name: '選手の最新コメント' })).toBeVisible();
+    await expect(page.getByText('選手コメントはまだありません')).toBeVisible();
+    await expect(page.getByText('最新のコーチコメント')).toHaveCount(0);
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    await page.getByRole('button', { name: '招待コードを発行' }).click();
+    const inviteCode = ((await page.getByTestId('active-invite-code').textContent()) ?? '').trim();
+
+    // 共有メニューを1件作成・共有
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await page.getByRole('link', { name: '新規作成' }).click();
+    await page.locator('#menu-title').fill('ホーム確認用インターバル');
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByText('表示する版')).toHaveCount(0);
+    await expect(page.getByText('第1版')).toHaveCount(0);
+    const shareBtn = page.getByRole('button', { name: '共有中にする' });
+    if (await shareBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+      await shareBtn.click();
+    }
+    await expect(page.getByRole('button', { name: '非共有にする' })).toBeVisible();
+
+    // 2. 選手ログイン＆ペア参加
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    await page.locator('#pair-invite-code-input').fill(inviteCode);
+    await page.getByRole('button', { name: 'ペアリングする' }).click();
+    await expect(page.getByText('ペアリング中')).toBeVisible({ timeout: 10_000 });
+
+    // 空メモの大会を登録 -> ホームでは不要な空行を出さない
+    await page.locator('#comp-name-input').fill('春季スプリント大会');
+    await page.locator('#comp-start-date-input').fill('2027-04-10');
+    await page.locator('#comp-end-date-input').fill('2027-04-10');
+    await page.locator('#comp-note-input').fill('   ');
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(1);
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await expect(page.getByText('春季スプリント大会')).toBeVisible();
+
+    // 設定から長文（50文字以上）の目標メモを追記 -> 選手・コーチ双方ホームで表示＆横はみ出しなし
+    const longGoalNote =
+      '100m自由形で52秒台を達成する！スタート反応0.65秒以内とラスト25mの伸びを徹底意識';
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('設定').click();
+    await page.getByRole('button', { name: '大会を編集' }).first().click();
+    await page.locator('input[id^="edit-comp-note-"]').first().fill(longGoalNote);
+    await page.getByRole('button', { name: '変更を保存' }).click();
+    await expect
+      .poll(() => mock.state.competitions[0]?.note === longGoalNote, { timeout: 10_000 })
+      .toBe(true);
+
+    // 選手ホームで確認（ライト＆ダーク）
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await expect(page.getByText('春季スプリント大会')).toBeVisible();
+    await expect(page.getByText(longGoalNote)).toBeVisible();
+    await auditScreen(page, '20_AthleteHome_CompNote_Light', '20-athlete-home-comp-note-light.png');
+
+    // 選手が練習記録を感想付きで保存
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('メニュー').click();
+    await expect(page.getByText('v1')).toHaveCount(0);
+    await page
+      .locator('div')
+      .filter({ hasText: 'ホーム確認用インターバル' })
+      .getByRole('link', { name: 'このメニューで記録' })
+      .first()
+      .click();
+    await page.locator('label[for$="-toggle"]').first().click();
+    await page.locator('#log-entry-impression').fill('後半のキャッチが安定して泳ぎやすかった');
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+
+    // 3. コーチに切替 -> コーチコメントを書いても「選手の最新コメント」には選手感想が表示され、大会目標メモも表示される
+    await page.locator('header button').filter({ hasText: '田中 太郎' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('練習記録').click();
+    await page.locator('main a[href^="#/logs/day/"]').first().click();
+    await page.getByRole('button', { name: 'コメントを書く' }).click();
+    await page
+      .locator('textarea[placeholder*="フィードバックコメント"]')
+      .fill('良いキャッチ感覚ですね！次回も継続しましょう');
+    await page.getByRole('button', { name: 'コメントを投稿' }).click();
+    await expect(page.getByText('良いキャッチ感覚ですね！次回も継続しましょう')).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await expect(page.getByText('春季スプリント大会')).toBeVisible();
+    await expect(page.getByText(longGoalNote)).toBeVisible();
+    await expect(page.getByRole('heading', { name: '選手の最新コメント' })).toBeVisible();
+    await expect(page.getByText('最新のコーチコメント')).toHaveCount(0);
+    await expect(page.getByText('ホーム確認用インターバル').first()).toBeVisible();
+    await expect(page.getByText('後半のキャッチが安定して泳ぎやすかった')).toBeVisible();
+    await expect(page.getByText('良いキャッチ感覚ですね！次回も継続しましょう')).toHaveCount(0);
+
+    // ダークモードでも崩れなし
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await auditScreen(page, '21_CoachHome_CompNoteAndAthleteComment_Dark', '21-coach-home-dark.png');
+    await page.emulateMedia({ colorScheme: 'light' });
+
+    // 4. 選手側へ戻ると、選手ホームでは引き続き「最新のコーチコメント」が表示される
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await expect(page.getByRole('heading', { name: '選手の最新コメント' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '最新のコーチコメント' })).toBeVisible();
+    await expect(page.getByText('良いキャッチ感覚ですね！次回も継続しましょう')).toBeVisible();
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
+
+  test('21. PWAアイコンリンク・画像リソース200確認＆メニュー版UI削除の整合性', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    await page.goto('/');
+    const iconHrefs = await page.evaluate(() => ({
+      appleTouchIcon: document
+        .querySelector('link[rel="apple-touch-icon"]')
+        ?.getAttribute('href'),
+      appleTouchSizes: document
+        .querySelector('link[rel="apple-touch-icon"]')
+        ?.getAttribute('sizes'),
+      svgIcon: document
+        .querySelector('link[rel="icon"][type="image/svg+xml"]')
+        ?.getAttribute('href'),
+      pngIcon: document
+        .querySelector('link[rel="icon"][type="image/png"]')
+        ?.getAttribute('href'),
+    }));
+
+    expect(iconHrefs.appleTouchIcon).toContain('apple-touch-icon-v2.png');
+    expect(iconHrefs.appleTouchSizes).toBe('180x180');
+    expect(iconHrefs.svgIcon).toContain('icon-v2.svg');
+    expect(iconHrefs.pngIcon).toContain('pwa-192x192-v2.png');
+
+    for (const assetPath of [
+      '/apple-touch-icon-v2.png',
+      '/icon-v2.svg',
+      '/pwa-192x192-v2.png',
+      '/pwa-512x512-v2.png',
+      '/pwa-maskable-512x512-v2.png',
+    ]) {
+      const resp = await page.request.get(assetPath);
+      expect(resp.status(), `${assetPath} should load 200 OK`).toBe(200);
+    }
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
 });
+
 
 

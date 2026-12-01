@@ -26,19 +26,19 @@ export default defineConfig(({ command }) => {
           scope: base,
           icons: [
             {
-              src: `${base}pwa-192x192.png`,
+              src: `${base}pwa-192x192-v2.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-512x512.png`,
+              src: `${base}pwa-512x512-v2.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-maskable-512x512.png`,
+              src: `${base}pwa-maskable-512x512-v2.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -46,6 +46,9 @@ export default defineConfig(({ command }) => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallback: `${base}index.html`,
           runtimeCaching: [
