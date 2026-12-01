@@ -24,8 +24,16 @@ const AuthenticatedApp: React.FC = () => {
 
   if (isLoading && !session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4f7fb] text-sm text-[#0b1f3a] dark:bg-[#07111e] dark:text-slate-200">
-        認証状態とオフラインデータを確認中...
+      <div
+        role="status"
+        aria-label="AQUVIA 起動中"
+        className="min-h-screen flex items-center justify-center bg-black px-6 py-8"
+      >
+        <img
+          src={`${import.meta.env.BASE_URL}assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png`}
+          alt="AQUVIA — 挑戦を共有し、成長をともに。"
+          className="w-full max-w-[320px] sm:max-w-[400px] h-auto aspect-square object-contain select-none"
+        />
       </div>
     );
   }

@@ -62,17 +62,20 @@ export const LoginScreen: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#f4f7fb] px-4 py-8 text-[#0b1f3a] dark:bg-[#07111e] dark:text-slate-50 flex items-center justify-center">
       <div className="w-full max-w-md space-y-5">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1f3a] via-[#102d54] to-[#07111e] px-6 py-7 text-center text-white shadow-xl border border-[#183358]">
-          <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#0077b6]/20 blur-2xl pointer-events-none" />
+        <div className="relative overflow-hidden rounded-3xl bg-black px-5 pt-2 pb-5 text-center text-white shadow-xl border border-slate-800/80">
           <div className="relative z-10 flex flex-col items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">swimlog-duo</h1>
-            <div className="inline-flex items-center gap-2">
-              <span className="text-xs sm:text-sm text-sky-100/90 font-medium">水泳トレーニング記録</span>
-              <span className="rounded-md border border-sky-400/35 bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 uppercase">
+            <h1 className="sr-only">AQUVIA</h1>
+            <img
+              src={`${import.meta.env.BASE_URL}assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png`}
+              alt="AQUVIA — 挑戦を共有し、成長をともに。"
+              className="w-full max-w-[230px] sm:max-w-[270px] h-auto aspect-square object-contain select-none"
+            />
+            <div className="inline-flex flex-wrap items-center justify-center gap-2">
+              <span className="rounded-md border border-slate-700 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200 uppercase">
                 β ベータ版
               </span>
             </div>
-            <div className="pt-2">
+            <div className="pt-1">
               <PWAInstallButton />
             </div>
           </div>

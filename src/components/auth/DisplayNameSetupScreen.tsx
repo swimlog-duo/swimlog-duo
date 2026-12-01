@@ -53,7 +53,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
       <div className="w-full max-w-md space-y-5">
         <div className="rounded-2xl bg-[#0b1f3a] px-6 py-5 text-center text-white shadow-sm">
           <div className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-sky-200">
-            <span>swimlog-duo · {roleLabel}アカウント</span>
+            <span>AQUVIA · {roleLabel}アカウント</span>
             <span className="rounded-md border border-sky-400/35 bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-sky-200">
               β ベータ版
             </span>

@@ -48,8 +48,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               onClick={() => navigate('/')}
               className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap shrink-0 text-left group"
             >
-              <span className="text-base sm:text-lg font-black tracking-tight text-white group-hover:text-[#38bdf8] transition-colors">
-                swimlog-duo
+              <img
+                src={`${import.meta.env.BASE_URL}aquvia-symbol.png`}
+                alt=""
+                aria-hidden="true"
+                className="h-7 w-7 shrink-0 rounded-lg object-contain select-none"
+              />
+              <span className="text-base sm:text-lg font-black tracking-wide text-white group-hover:text-[#38bdf8] transition-colors">
+                AQUVIA
               </span>
               <span className="rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-2 py-0.5 text-[10px] font-bold tracking-wide leading-none text-[#38bdf8] whitespace-nowrap uppercase">
                 β

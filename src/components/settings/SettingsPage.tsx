@@ -392,7 +392,7 @@ export const SettingsPage: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `swimlog-duo-backup-${bundle.owner_role}-${getTodayJst()}.json`;
+      a.download = `aquvia-backup-${bundle.owner_role}-${getTodayJst()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setBackupMessage('バックアップファイルを保存しました。');

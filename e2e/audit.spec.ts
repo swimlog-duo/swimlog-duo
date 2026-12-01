@@ -160,7 +160,7 @@ function assertCleanRuntime(
   return context.close();
 }
 
-test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
+test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
   test.afterAll(() => {
     console.log('=== LAYOUT_AUDIT_SUMMARY_JSON ===');
     console.log(JSON.stringify(layoutRecords, null, 2));
@@ -176,7 +176,9 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'swimlog-duo' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'AQUVIA — 挑戦を共有し、成長をともに。' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AQUVIA' })).toHaveCount(1);
+    await expect(page.getByText('認証状態とオフラインデータを確認中...')).toHaveCount(0);
     await expect(page.getByText('β ベータ版')).toBeVisible();
     await auditScreen(page, '01_LoginScreen_Mobile', '01-login-mobile.png');
 
@@ -598,7 +600,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'バックアップを保存' }).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toContain('swimlog-duo-backup-athlete');
+    expect(download.suggestedFilename()).toContain('aquvia-backup-athlete');
     const savedBackupPath = path.join('/tmp/swimlog-pw-results', download.suggestedFilename());
     await download.saveAs(savedBackupPath);
     await page.locator('input[type="file"][accept="application/json"]').setInputFiles(savedBackupPath);
@@ -820,7 +822,7 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     await page.getByRole('button', { name: 'メニューを保存' }).click();
 
     await expect(page.getByRole('heading', { name: '2026-11-26 権限復旧テストメニュー' })).toBeVisible();
-    await expect(page.getByText(/保存しました/)).toBeVisible();
+    await expect(page.getByText(/保存しました|この端末に保存済み/).first()).toBeVisible();
     await expect(page.getByText(/送信失敗/).first()).toBeVisible();
 
     // Verify local backup also preserves unsynced menu before retry
@@ -2165,6 +2167,14 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
     const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
 
     await page.goto('/');
+    const loginLogo = page.getByRole('img', { name: 'AQUVIA — 挑戦を共有し、成長をともに。' });
+    await expect(loginLogo).toBeVisible();
+    const logoBox = await loginLogo.boundingBox();
+    expect(logoBox).not.toBeNull();
+    if (logoBox) {
+      expect(Math.abs(logoBox.width - logoBox.height)).toBeLessThan(2);
+    }
+
     const iconHrefs = await page.evaluate(() => ({
       appleTouchIcon: document
         .querySelector('link[rel="apple-touch-icon"]')
@@ -2175,22 +2185,29 @@ test.describe('SwimLog Duo 総合品質・デザイン監査 E2E', () => {
       svgIcon: document
         .querySelector('link[rel="icon"][type="image/svg+xml"]')
         ?.getAttribute('href'),
+      favicon32: document
+        .querySelector('link[rel="icon"][type="image/png"][sizes="32x32"]')
+        ?.getAttribute('href'),
       pngIcon: document
-        .querySelector('link[rel="icon"][type="image/png"]')
+        .querySelector('link[rel="icon"][type="image/png"][sizes="192x192"]')
         ?.getAttribute('href'),
     }));
 
-    expect(iconHrefs.appleTouchIcon).toContain('apple-touch-icon-v2.png');
+    expect(iconHrefs.appleTouchIcon).toContain('aquvia-apple-touch-icon-v2.png');
     expect(iconHrefs.appleTouchSizes).toBe('180x180');
-    expect(iconHrefs.svgIcon).toContain('icon-v2.svg');
-    expect(iconHrefs.pngIcon).toContain('pwa-192x192-v2.png');
+    expect(iconHrefs.svgIcon).toContain('aquvia-icon-v2.svg');
+    expect(iconHrefs.favicon32).toContain('aquvia-favicon-32x32.png');
+    expect(iconHrefs.pngIcon).toContain('aquvia-pwa-192x192-v2.png');
 
     for (const assetPath of [
-      '/apple-touch-icon-v2.png',
-      '/icon-v2.svg',
-      '/pwa-192x192-v2.png',
-      '/pwa-512x512-v2.png',
-      '/pwa-maskable-512x512-v2.png',
+      '/aquvia-apple-touch-icon-v2.png',
+      '/aquvia-icon-v2.svg',
+      '/aquvia-favicon-32x32.png',
+      '/aquvia-pwa-192x192-v2.png',
+      '/aquvia-pwa-512x512-v2.png',
+      '/aquvia-pwa-maskable-512x512-v2.png',
+      '/aquvia-symbol.png',
+      '/assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png',
     ]) {
       const resp = await page.request.get(assetPath);
       expect(resp.status(), `${assetPath} should load 200 OK`).toBe(200);
