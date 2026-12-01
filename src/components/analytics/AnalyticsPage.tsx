@@ -141,16 +141,18 @@ export const AnalyticsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-[#0077b6] dark:text-[#38bdf8]" />
-          <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
+            <BarChart3 className="h-5 w-5" />
+          </div>
+          <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
             練習データの分析
           </h1>
         </div>
 
         {/* Time Range Toggle */}
         <div
-          className="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-slate-700 dark:bg-[#07111e]"
+          className="aquvia-surface-elevated inline-flex flex-wrap rounded-xl p-1"
           role="group"
           aria-label="期間切替"
         >
@@ -162,10 +164,10 @@ export const AnalyticsPage: React.FC = () => {
                 key={r}
                 type="button"
                 onClick={() => setTimeRange(r)}
-                className={`min-h-[40px] min-w-[40px] px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center ${
+                className={`min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center whitespace-nowrap ${
                   active
-                    ? 'bg-[#0077b6] text-white shadow-sm dark:bg-[#38bdf8] dark:text-[#0b1f3a]'
-                    : 'text-slate-600 hover:text-[#0b1f3a] dark:text-slate-300 dark:hover:text-slate-100'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {labels[r]}
@@ -177,62 +179,62 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Summary Cards */}
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="text-xs text-slate-500 dark:text-slate-400">総距離</div>
-          <div className="font-mono-num text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+          <div className="text-xs text-[var(--text-muted)]">総距離</div>
+          <div className="font-mono-num text-lg sm:text-xl font-bold text-[var(--text-primary)]">
             {formatDistanceM(summary.totalDistanceM)}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="text-xs text-slate-500 dark:text-slate-400">継続日数・Streak</div>
-          <div className="inline-flex items-center gap-1 font-mono-num text-xl font-bold text-amber-600 dark:text-amber-400">
+        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+          <div className="text-xs text-[var(--text-muted)]">継続日数・Streak</div>
+          <div className="inline-flex items-center gap-1 font-mono-num text-lg sm:text-xl font-bold text-[var(--status-warning-text)]">
             <Flame className="h-5 w-5 shrink-0" />
             <span>{summary.currentStreakDays}日連続</span>
           </div>
-          <div className="text-[10px] text-slate-400 font-mono-num">
+          <div className="text-[10px] text-[var(--text-muted)] font-mono-num">
             最大 {summary.maxStreakDays}日 · 実働 {summary.activeDaysCount}日
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="text-xs text-slate-500 dark:text-slate-400">実施回数</div>
-          <div className="font-mono-num text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+          <div className="text-xs text-[var(--text-muted)]">実施回数</div>
+          <div className="font-mono-num text-lg sm:text-xl font-bold text-[var(--text-primary)]">
             {summary.activeDaysCount}日 / {summary.totalEntriesCount}回
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="text-xs text-slate-500 dark:text-slate-400">合計時間</div>
-          <div className="font-mono-num text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+          <div className="text-xs text-[var(--text-muted)]">合計時間</div>
+          <div className="font-mono-num text-lg sm:text-xl font-bold text-[var(--text-primary)]">
             {summary.totalDurationMs > 0 ? formatTimeMs(summary.totalDurationMs) : '—'}
           </div>
         </div>
       </section>
 
       {/* Stroke Breakdown (Fr, Ba, Br, Fly, IM) */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
-        <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
+        <h2 className="text-base font-bold text-[var(--text-primary)]">
           種目別の距離・本数・セット数
         </h2>
         {summary.strokeBreakdown.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <div className="aquvia-surface-elevated rounded-xl py-4 px-4 text-sm text-[var(--text-muted)]">
             選択期間の練習記録がありません。
-          </p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
             {summary.strokeBreakdown.map((item) => (
               <div
                 key={item.stroke}
-                className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 space-y-1 dark:border-slate-800 dark:bg-[#07111e]"
+                className="aquvia-surface-elevated rounded-xl p-3.5 space-y-1 min-w-0"
               >
-                <div className="text-xs font-bold text-[#0077b6] dark:text-[#38bdf8]">
+                <div className="text-xs font-bold text-[var(--accent)]">
                   {item.stroke}
                 </div>
-                <div className="font-mono-num text-sm font-bold text-[#0b1f3a] dark:text-slate-50">
+                <div className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
                   {formatDistanceM(item.distanceM)}
                 </div>
-                <div className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="font-mono-num text-[11px] text-[var(--text-muted)]">
                   {item.setsCount}セット · {item.repsCount}本
                 </div>
               </div>
@@ -242,15 +244,15 @@ export const AnalyticsPage: React.FC = () => {
       </section>
 
       {/* Personal Bests */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <Award className="h-5 w-5 text-amber-500" />
-          <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+          <Award className="h-5 w-5 text-[var(--status-warning-text)]" />
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
             自己ベスト (Personal Bests)
           </h2>
         </div>
         {summary.personalBests.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-[var(--text-muted)]">
             測定されたタイム記録がまだありません。
           </p>
         ) : (
@@ -258,17 +260,17 @@ export const AnalyticsPage: React.FC = () => {
             {summary.personalBests.map((pb) => (
               <div
                 key={pb.key}
-                className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5 flex items-center justify-between gap-3 dark:border-amber-900/50 dark:bg-amber-950/20"
+                className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 flex items-center justify-between gap-3"
               >
-                <div>
-                  <div className="text-xs font-bold text-[#0b1f3a] dark:text-slate-200">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                     {pb.key}
                   </div>
-                  <div className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="font-mono-num text-[11px] text-[var(--text-muted)]">
                     {pb.date} 達成
                   </div>
                 </div>
-                <div className="font-mono-num text-base font-bold text-[#0077b6] dark:text-[#38bdf8]">
+                <div className="font-mono-num text-base font-bold text-[var(--accent)] shrink-0">
                   {formatTimeMs(pb.bestTimeMs)}
                 </div>
               </div>
@@ -278,29 +280,29 @@ export const AnalyticsPage: React.FC = () => {
       </section>
 
       {/* Intensity Breakdown */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
-        <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+        <h2 className="text-base font-bold text-[var(--text-primary)]">
           強度別の距離と割合
         </h2>
         {intensityList.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-[var(--text-muted)]">
             強度データがありません。
           </p>
         ) : (
           <div className="space-y-3">
             {intensityList.map((row) => (
               <div key={row.intensity} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-mono-num">
-                  <span className="font-bold text-[#0b1f3a] dark:text-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
+                  <span className="font-bold text-[var(--text-primary)]">
                     {row.intensity}
                   </span>
-                  <span className="text-slate-600 dark:text-slate-300">
+                  <span className="text-[var(--text-secondary)]">
                     {formatDistanceM(row.distance_m)} ({row.pct}%)
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                   <div
-                    className="h-full rounded-full bg-[#0077b6] dark:bg-[#38bdf8]"
+                    className="h-full rounded-full bg-[var(--accent)]"
                     style={{ width: `${Math.min(100, row.pct)}%` }}
                   />
                 </div>
@@ -311,18 +313,18 @@ export const AnalyticsPage: React.FC = () => {
       </section>
 
       {/* Time Trend per Stroke & Distance */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-[#0077b6] dark:text-[#38bdf8]" />
-            <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+            <TrendingUp className="h-5 w-5 text-[var(--accent)]" />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
               種目・距離別のタイム推移
             </h2>
           </div>
           <div className="flex items-center gap-2">
             <label
               htmlFor="analytics-stroke-filter"
-              className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+              className="text-xs font-semibold text-[var(--text-secondary)]"
             >
               種目
             </label>
@@ -330,7 +332,7 @@ export const AnalyticsPage: React.FC = () => {
               id="analytics-stroke-filter"
               value={strokeFilter}
               onChange={(e) => setStrokeFilter(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold dark:border-slate-700 dark:bg-[#07111e]"
+              className="aquvia-input rounded-xl px-3 text-xs font-semibold"
             >
               {STROKE_TYPES.map((s) => (
                 <option key={s} value={s}>
@@ -342,7 +344,7 @@ export const AnalyticsPage: React.FC = () => {
         </div>
 
         {strokeTimeTrend.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-[var(--text-muted)]">
             {strokeFilter} のタイム記録がまだありません（未入力タイムやnullは除外されます）。
           </p>
         ) : (
@@ -351,17 +353,17 @@ export const AnalyticsPage: React.FC = () => {
               const widthPct = Math.max(15, Math.round((pt.time_ms / maxTimeMs) * 100));
               return (
                 <div key={`${pt.date}-${i}`} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs font-mono-num">
-                    <span className="text-slate-600 dark:text-slate-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
+                    <span className="text-[var(--text-secondary)] min-w-0 break-words [overflow-wrap:anywhere]">
                       {pt.date} · {pt.label}
                     </span>
-                    <span className="font-bold text-[#0b1f3a] dark:text-slate-50">
+                    <span className="font-bold text-[var(--text-primary)] shrink-0">
                       {formatTimeMs(pt.time_ms)}
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                     <div
-                      className="h-full rounded-full bg-[#0077b6] dark:bg-[#38bdf8]"
+                      className="h-full rounded-full bg-[var(--accent)]"
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
@@ -374,37 +376,37 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Competition Countdown */}
       {upcomingComps.length > 0 && (
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-3">
+        <section className="aquvia-surface rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-[#0077b6] dark:text-[#38bdf8]" />
-            <h2 className="text-base font-bold text-[#0b1f3a] dark:text-slate-50">
+            <Calendar className="h-5 w-5 text-[var(--accent)]" />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
               大会カウントダウン
             </h2>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {upcomingComps.map((c) => {
               const status = getCompetitionScheduleStatus(c.event_date, c.end_date, today);
               return (
                 <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[#0b1f3a] dark:text-slate-100">
+                      <span className="text-sm font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                         {c.name}
                       </span>
                       {c.syncState && c.syncState !== 'synced' && (
                         <SyncStatusBadge state={c.syncState} compact />
                       )}
                     </div>
-                    <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+                    <div className="font-mono-num text-xs text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">
                       {status.dateRangeLabel} {c.note ? `· ${c.note}` : ''}
                     </div>
                   </div>
                   {status.status === 'ongoing' ? (
-                    <div className="font-bold text-base text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <div className="font-bold text-base text-[var(--status-success-text)] shrink-0">
                       開催中
                     </div>
                   ) : (
-                    <div className="font-mono-num text-lg font-bold text-[#0077b6] dark:text-[#38bdf8] shrink-0">
+                    <div className="font-mono-num text-lg font-bold text-[var(--accent)] shrink-0">
                       あと {status.daysUntilStart}日
                     </div>
                   )}

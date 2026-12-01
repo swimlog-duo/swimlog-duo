@@ -393,23 +393,23 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="conflict-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-[#1e3250] dark:bg-[#0e1b2e] space-y-5">
+      <div className="aquvia-surface max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5">
         <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="h-6 w-6 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
-            <div>
+          <div className="flex items-start gap-3 min-w-0">
+            <AlertTriangle className="h-6 w-6 shrink-0 text-[var(--status-danger-text)] mt-0.5" />
+            <div className="min-w-0">
               <h2
                 id="conflict-modal-title"
-                className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50"
+                className="text-lg font-bold text-[var(--text-primary)]"
               >
                 変更の競合を解決
               </h2>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <p className="mt-1 text-xs text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
                 対象: {targetLabel}（先に保存された変更があります）
               </p>
             </div>
@@ -418,14 +418,14 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#13243c]"
+            className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {(serverRevision == null || !serverRecord) && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200 space-y-2">
+          <div className="rounded-2xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 text-xs text-[var(--status-warning-text)] space-y-2">
             <p className="font-semibold">
               最新の保存内容をまだ確認できていません（この端末の入力内容は保持されています）。
             </p>
@@ -447,7 +447,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
               type="button"
               disabled={refreshing || busy}
               onClick={() => void handleRefreshServer()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-[#0b1f3a] hover:bg-slate-100 disabled:opacity-50 dark:border-[#2a4266] dark:bg-[#13243c] dark:text-slate-200"
+              className="aquvia-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? '取得中...' : '最新値を再確認'}</span>
@@ -456,28 +456,28 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
         )}
 
         {refetchError && (
-          <div className="rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+          <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-text)] break-words [overflow-wrap:anywhere]">
             {refetchError}
           </div>
         )}
 
         {/* Comparison Table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1e3250]">
-          <div className="grid grid-cols-3 bg-slate-100 px-3 py-2 text-xs font-semibold text-[#0b1f3a] dark:bg-[#13243c] dark:text-slate-200">
-            <span>項目</span>
-            <span>保存済みの最新</span>
-            <span>この端末の入力</span>
+        <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)]">
+          <div className="grid grid-cols-3 gap-2 bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">項目</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">保存済みの最新</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">この端末の入力</span>
           </div>
-          <div className="divide-y divide-slate-200 dark:divide-[#1e3250]">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {serverSummaryRows.map((row) => (
               <div key={row.label} className="grid grid-cols-3 gap-2 px-3 py-2.5 text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                <span className="min-w-0 font-semibold text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
                   {row.label}
                 </span>
-                <span className="text-[#0b1f3a] dark:text-slate-100 break-words">
+                <span className="min-w-0 text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                   {row.serverVal}
                 </span>
-                <span className="text-[#0077b6] dark:text-[#38bdf8] font-medium break-words">
+                <span className="min-w-0 text-[var(--accent)] font-medium break-words [overflow-wrap:anywhere]">
                   {row.localVal}
                 </span>
               </div>
@@ -486,8 +486,8 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
         </div>
 
         {/* Merge Editor */}
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-[#1e3250] dark:bg-[#07111e]/70">
-          <h3 className="text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+        <div className="aquvia-surface-elevated space-y-3 rounded-2xl p-4">
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">
             統合して保存する内容を編集
           </h3>
 
@@ -495,7 +495,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             <div>
               <label
                 htmlFor="conflict-merged-note"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                className="block text-xs font-semibold text-[var(--text-secondary)]"
               >
                 その日のメモ
               </label>
@@ -504,7 +504,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                 rows={3}
                 value={mergedNote}
                 onChange={(e) => setMergedNote(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
               />
             </div>
           )}
@@ -515,7 +515,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                 <div>
                   <label
                     htmlFor="conflict-merged-time"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     代表タイム（任意・例 31.45）
                   </label>
@@ -525,32 +525,32 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                     value={mergedTimeText}
                     onChange={(e) => setMergedTimeText(e.target.value)}
                     placeholder="未入力"
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
                   />
                 </div>
 
                 <div className="space-y-2.5">
-                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
                     セット別の評価・メモ
                   </div>
                   {mergedSetEdits.map((s) => (
                     <div
                       key={s.setNumber}
-                      className="rounded-xl border border-slate-200 bg-white p-3 dark:border-[#2a4266] dark:bg-[#0e1b2e] space-y-2"
+                      className="aquvia-surface rounded-xl p-3 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-bold text-[#0b1f3a] dark:text-slate-100">
+                        <span className="font-bold text-[var(--text-primary)]">
                           Set {s.setNumber} ({s.repCount}本)
                         </span>
-                        <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
                           {s.repSummary}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <label
                             htmlFor={`conflict-set-${s.setNumber}-rating`}
-                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                            className="block text-[11px] font-semibold text-[var(--text-secondary)]"
                           >
                             Set {s.setNumber} 評価 (1〜5)
                           </label>
@@ -567,7 +567,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                                 )
                               );
                             }}
-                            className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#07111e] dark:text-slate-100"
+                            className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
                           >
                             <option value="">未選択</option>
                             {[1, 2, 3, 4, 5].map((n) => (
@@ -577,10 +577,10 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                             ))}
                           </select>
                         </div>
-                        <div className="sm:col-span-2">
+                        <div className="sm:col-span-2 min-w-0">
                           <label
                             htmlFor={`conflict-set-${s.setNumber}-memo`}
-                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                            className="block text-[11px] font-semibold text-[var(--text-secondary)]"
                           >
                             Set {s.setNumber} メモ
                           </label>
@@ -598,7 +598,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                                 )
                               );
                             }}
-                            className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#07111e] dark:text-slate-100"
+                            className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
                           />
                         </div>
                       </div>
@@ -608,11 +608,11 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
                     <label
                       htmlFor="conflict-merged-time"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-secondary)]"
                     >
                       {tableName === 'practice_entries' ? '合計時間' : 'タイム'}（例 1:23.45）
                     </label>
@@ -621,13 +621,13 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       type="text"
                       value={mergedTimeText}
                       onChange={(e) => setMergedTimeText(e.target.value)}
-                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                      className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 font-mono-num text-sm"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="conflict-merged-rating"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-secondary)]"
                     >
                       評価 (1〜5)
                     </label>
@@ -635,7 +635,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       id="conflict-merged-rating"
                       value={mergedRating}
                       onChange={(e) => setMergedRating(e.target.value)}
-                      className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                      className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                     >
                       <option value="">未評価</option>
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -649,7 +649,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                 <div>
                   <label
                     htmlFor="conflict-merged-impression"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     感想・メモ
                   </label>
@@ -658,7 +658,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                     rows={2}
                     value={mergedImpression}
                     onChange={(e) => setMergedImpression(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
                   />
                 </div>
               </>
@@ -669,7 +669,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
               <div>
                 <label
                   htmlFor="conflict-comp-name"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className="block text-xs font-semibold text-[var(--text-secondary)]"
                 >
                   大会名（必須）
                 </label>
@@ -681,15 +681,15 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                     setMergedCompName(e.target.value);
                     if (mergeError) setMergeError(null);
                   }}
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                  className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="conflict-comp-start"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     大会開始日（必須）
                   </label>
@@ -705,13 +705,13 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       }
                       if (mergeError) setMergeError(null);
                     }}
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="conflict-comp-end"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     大会終了日（必須）
                   </label>
@@ -724,7 +724,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       setMergedCompEndDate(e.target.value);
                       if (mergeError) setMergeError(null);
                     }}
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                    className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
                   />
                 </div>
               </div>
@@ -732,7 +732,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
               <div>
                 <label
                   htmlFor="conflict-comp-note"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className="block text-xs font-semibold text-[var(--text-secondary)]"
                 >
                   目標メモ（任意）
                 </label>
@@ -741,17 +741,17 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                   type="text"
                   value={mergedCompNote}
                   onChange={(e) => setMergedCompNote(e.target.value)}
-                  className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0b1f3a] dark:border-[#2a4266] dark:bg-[#0e1b2e] dark:text-slate-100"
+                  className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
                 />
               </div>
 
-              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
                 <input
                   id="conflict-comp-deleted"
                   type="checkbox"
                   checked={mergedCompDeleted}
                   onChange={(e) => setMergedCompDeleted(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300"
+                  className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent)]"
                 />
                 <span>この大会予定を削除する</span>
               </label>
@@ -759,7 +759,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
           )}
 
           {mergeError && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs font-semibold text-[var(--status-danger-text)] break-words [overflow-wrap:anywhere]">
               {mergeError}
             </p>
           )}
@@ -770,7 +770,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleUseServer()}
-            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#0b1f3a] hover:bg-slate-100 dark:border-[#2a4266] dark:bg-[#13243c] dark:text-slate-100"
+            className="aquvia-btn-secondary rounded-xl px-4 py-2 text-sm disabled:opacity-50"
           >
             保存済みの最新を採用（入力を取下げ）
           </button>
@@ -778,7 +778,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             type="button"
             disabled={busy || serverRevision == null}
             onClick={() => void handleSaveMerged()}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0077b6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#006094] disabled:opacity-50"
+            className="aquvia-btn-primary inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm disabled:opacity-50"
           >
             <Check className="h-4 w-4" />
             <span>入力内容で統合して保存</span>

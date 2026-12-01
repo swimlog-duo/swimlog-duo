@@ -80,11 +80,11 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
     <div ref={containerRef} className="relative">
       <label
         htmlFor={id}
-        className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+        className="block text-[11px] font-semibold text-[var(--text-muted)]"
       >
         {label}
       </label>
-      <div className="mt-1 flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white focus-within:border-[#0077b6] dark:border-slate-700 dark:bg-[#07111e] dark:focus-within:border-[#38bdf8]">
+      <div className="aquvia-input mt-1 flex min-h-[44px] items-center rounded-xl focus-within:border-[var(--accent)]">
         <input
           id={id}
           type="number"
@@ -126,9 +126,9 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
               onChange(clamped);
             }
           }}
-          className="w-full min-w-0 bg-transparent pl-2.5 pr-1 py-2 font-mono-num text-base sm:text-sm text-[#0b1f3a] focus:outline-none dark:text-slate-100"
+          className="w-full min-w-0 bg-transparent pl-2.5 pr-1 py-2 font-mono-num text-base sm:text-sm text-[var(--text-primary)] focus:outline-none"
         />
-        <span className="shrink-0 pr-1.5 font-mono-num text-xs text-slate-400 select-none">
+        <span className="shrink-0 pr-1.5 font-mono-num text-xs text-[var(--text-muted)] select-none">
           {unit}
         </span>
         <button
@@ -138,7 +138,7 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
           aria-expanded={isOpen}
           aria-controls={listboxId}
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-r-xl border-l border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="tap-target flex shrink-0 items-center justify-center rounded-r-xl border-l border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
         >
           <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -149,7 +149,7 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
           id={listboxId}
           role="listbox"
           aria-label={`${label}の候補`}
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-[#0e1b2e]"
+          className="aquvia-surface absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl p-1 shadow-xl"
         >
           {presets.map((p) => {
             const selected = p === value;
@@ -165,10 +165,10 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
                   onChange(p);
                   setIsOpen(false);
                 }}
-                className={`flex w-full min-h-[40px] items-center justify-between rounded-lg px-3 text-left font-mono-num text-sm transition ${
+                className={`flex w-full min-h-[44px] items-center justify-between rounded-lg px-3 text-left font-mono-num text-sm transition ${
                   selected
-                    ? 'bg-[#0077b6]/10 font-bold text-[#0077b6] dark:bg-[#38bdf8]/15 dark:text-[#38bdf8]'
-                    : 'text-[#0b1f3a] hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                    ? 'bg-[var(--accent-soft)] font-bold text-[var(--accent)]'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
                 <span>
@@ -351,7 +351,7 @@ export const MenuEditorPage: React.FC = () => {
 
   if (!isCoach) {
     return (
-      <div className="rounded-2xl border border-rose-300 bg-rose-50 p-6 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+      <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-6 text-sm text-[var(--status-danger-text)]">
         メニューの作成・編集はコーチアカウントのみ操作できます。
       </div>
     );
@@ -467,10 +467,10 @@ export const MenuEditorPage: React.FC = () => {
     <form onSubmit={handleSave} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+          <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
             {isRevisionMode ? '練習メニューを編集' : '新しい練習メニューを作成'}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {isRevisionMode
               ? '変更内容を保存すると最新版として反映されます（過去の練習記録が参照している内容はそのまま残ります）。'
               : '練習ブロックを追加すると、総距離と強度割合が自動で計算されます。'}
@@ -479,23 +479,23 @@ export const MenuEditorPage: React.FC = () => {
       </div>
 
       {draftRestored && (
-        <div className="rounded-2xl border border-[#0077b6]/25 bg-[#0077b6]/5 px-4 py-2.5 text-xs font-medium text-[#0b1f3a] dark:border-[#38bdf8]/30 dark:bg-[#0e1b2e] dark:text-sky-200">
+        <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)]">
           入力途中の下書きを復元しました。
         </div>
       )}
 
       {submitError && (
-        <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+        <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
           {submitError}
         </div>
       )}
 
       {/* Title & Live Metrics Summary */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
         <div>
           <label
             htmlFor="menu-title"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            className="block text-xs font-semibold text-[var(--text-secondary)]"
           >
             メニュー名（必須・1〜200文字）
           </label>
@@ -510,38 +510,38 @@ export const MenuEditorPage: React.FC = () => {
               setTitle(e.target.value);
             }}
             placeholder="例: 2026-11-23 朝練 スピード持久"
-            className="mt-1.5 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base sm:text-sm text-[#0b1f3a] focus:border-[#0077b6] focus:outline-none dark:border-slate-700 dark:bg-[#07111e] dark:text-slate-100"
+            className="aquvia-input mt-1.5 w-full rounded-xl px-3.5 py-2 text-base sm:text-sm"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-3">
           <div className="space-y-1">
-            <div className="text-xs text-slate-500 dark:text-slate-400">総距離</div>
-            <div className="font-mono-num text-2xl font-bold text-[#0077b6] dark:text-[#38bdf8]">
+            <div className="text-xs text-[var(--text-muted)]">総距離</div>
+            <div className="font-mono-num text-2xl font-bold text-[var(--accent)]">
               {formatDistanceM(metrics.totalDistanceM)}
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-xs font-mono-num text-slate-700 dark:text-slate-300">
+          <div className="flex flex-wrap gap-2 text-xs font-mono-num text-[var(--text-secondary)]">
             {metrics.byIntensity.map((b) => (
-              <div key={b.intensity}>
-                <span className="font-bold">{b.intensity}</span>: {formatDistanceM(b.distance_m)} (
-                {b.percentage}%)
+              <div key={b.intensity} className="aquvia-surface-elevated rounded-md px-2 py-0.5">
+                <span className="font-bold text-[var(--text-primary)]">{b.intensity}</span>:{' '}
+                {formatDistanceM(b.distance_m)} ({b.percentage}%)
               </div>
             ))}
           </div>
 
-          <div className="text-xs font-mono-num text-slate-500 dark:text-slate-400">
+          <div className="text-xs font-mono-num text-[var(--text-muted)]">
             {rows.length}/{MAX_MENU_ROWS}行
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#07111e]/70">
+        <div className="aquvia-surface-elevated rounded-xl px-3.5 py-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">
               サークル基準の予定時間
             </span>
-            <span className="font-mono-num text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+            <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
               {circleInterval.totalIntervalMs != null
                 ? `${formatCircleDurationLabel(circleInterval.totalIntervalMs)}${
                     circleInterval.hasCircleForAll ? '' : '（一部未設定行を除く）'
@@ -549,7 +549,7 @@ export const MenuEditorPage: React.FC = () => {
                 : circleInterval.summaryText}
             </span>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
             {circleInterval.totalIntervalMs != null
               ? '※ 各行の「サークル時間 × 本数 × セット数」の合計です（実際の泳速や休憩時間の実数値ではありません）。'
               : '※ サークルが未設定のため算出できません（根拠のない推定時間は表示しません）。'}
@@ -565,28 +565,28 @@ export const MenuEditorPage: React.FC = () => {
           return (
             <div
               key={row.id}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-3"
+              className="aquvia-surface rounded-2xl p-4 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
-                  <span className="font-mono-num text-xs font-bold text-slate-500 dark:text-slate-400">
+                  <span className="font-mono-num text-xs font-bold text-[var(--text-muted)]">
                     #{index + 1}
                   </span>
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 min-h-[44px] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] min-h-[44px] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(row.is_group_header)}
                       onChange={(e) =>
                         updateRow(index, { is_group_header: e.target.checked })
                       }
-                      className="h-4 w-4 rounded border-slate-300 text-[#0077b6]"
+                      className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent)]"
                     />
                     <span>見出し行（距離加算しない）</span>
                   </label>
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <span className="font-mono-num text-xs font-bold text-[#0b1f3a] dark:text-slate-200 mr-2">
+                  <span className="font-mono-num text-xs font-bold text-[var(--text-primary)] mr-1.5">
                     {row.is_group_header ? '見出し' : formatDistanceM(rowDist)}
                   </span>
                   <button
@@ -594,7 +594,7 @@ export const MenuEditorPage: React.FC = () => {
                     onClick={() => moveRow(index, -1)}
                     disabled={index === 0}
                     aria-label="上へ移動"
-                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800"
+                    className="tap-target flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -603,7 +603,7 @@ export const MenuEditorPage: React.FC = () => {
                     onClick={() => moveRow(index, 1)}
                     disabled={index === rows.length - 1}
                     aria-label="下へ移動"
-                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800"
+                    className="tap-target flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
@@ -612,7 +612,7 @@ export const MenuEditorPage: React.FC = () => {
                     onClick={() => requestRemoveRow(row.id)}
                     disabled={rows.length <= 1}
                     aria-label="行を削除"
-                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-rose-500 hover:bg-rose-50 disabled:opacity-30 dark:hover:bg-rose-950/40"
+                    className="tap-target flex items-center justify-center rounded-xl text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] disabled:opacity-30"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -621,11 +621,11 @@ export const MenuEditorPage: React.FC = () => {
 
               {!row.is_group_header && (
                 <div className="space-y-2.5">
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
+                  <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                    <div className="min-w-0">
                       <label
                         htmlFor={`${idBase}-block`}
-                        className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                        className="block text-[11px] font-semibold text-[var(--text-muted)]"
                       >
                         練習タイプ
                       </label>
@@ -633,7 +633,7 @@ export const MenuEditorPage: React.FC = () => {
                         id={`${idBase}-block`}
                         value={row.block_type}
                         onChange={(e) => updateRow(index, { block_type: e.target.value })}
-                        className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                        className="aquvia-input mt-1 w-full rounded-xl px-2 text-base sm:text-sm"
                       >
                         {BLOCK_TYPES.map((t) => (
                           <option key={t} value={t}>
@@ -643,10 +643,10 @@ export const MenuEditorPage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor={`${idBase}-stroke`}
-                        className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                        className="block text-[11px] font-semibold text-[var(--text-muted)]"
                       >
                         種目
                       </label>
@@ -654,7 +654,7 @@ export const MenuEditorPage: React.FC = () => {
                         id={`${idBase}-stroke`}
                         value={row.stroke}
                         onChange={(e) => updateRow(index, { stroke: e.target.value })}
-                        className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                        className="aquvia-input mt-1 w-full rounded-xl px-2 text-base sm:text-sm"
                       >
                         {STROKE_TYPES.map((s) => (
                           <option key={s} value={s}>
@@ -664,10 +664,10 @@ export const MenuEditorPage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor={`${idBase}-intensity`}
-                        className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                        className="block text-[11px] font-semibold text-[var(--text-muted)]"
                       >
                         強度
                       </label>
@@ -675,7 +675,7 @@ export const MenuEditorPage: React.FC = () => {
                         id={`${idBase}-intensity`}
                         value={row.intensity}
                         onChange={(e) => updateRow(index, { intensity: e.target.value })}
-                        className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                        className="aquvia-input mt-1 w-full rounded-xl px-2 text-base sm:text-sm"
                       >
                         {INTENSITY_LEVELS.map((lvl) => (
                           <option key={lvl} value={lvl}>
@@ -723,10 +723,10 @@ export const MenuEditorPage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor={`${idBase}-circle`}
-                        className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                        className="block text-[11px] font-semibold text-[var(--text-muted)]"
                       >
                         サークル
                       </label>
@@ -742,14 +742,14 @@ export const MenuEditorPage: React.FC = () => {
                           }
                         }}
                         placeholder="1:30"
-                        className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                        className="aquvia-input mt-1 w-full rounded-xl px-2.5 font-mono-num text-base sm:text-sm"
                       />
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor={`${idBase}-hr`}
-                        className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                        className="block text-[11px] font-semibold text-[var(--text-muted)]"
                       >
                         目標心拍 (HR)
                       </label>
@@ -771,7 +771,7 @@ export const MenuEditorPage: React.FC = () => {
                           }
                         }}
                         placeholder="例: 160 / 22〜25 / MAX"
-                        className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                        className="aquvia-input mt-1 w-full rounded-xl px-2.5 font-mono-num text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -779,10 +779,10 @@ export const MenuEditorPage: React.FC = () => {
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor={`${idBase}-instruction`}
-                    className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                    className="block text-[11px] font-semibold text-[var(--text-muted)]"
                   >
                     {row.is_group_header ? 'ブロック見出し' : '詳細指示'}
                   </label>
@@ -794,13 +794,13 @@ export const MenuEditorPage: React.FC = () => {
                     placeholder={
                       row.is_group_header ? '例: Main Set' : '例: 後半ビルドアップ'
                     }
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                    className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor={`${idBase}-free-text`}
-                    className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                    className="block text-[11px] font-semibold text-[var(--text-muted)]"
                   >
                     メモ
                   </label>
@@ -810,7 +810,7 @@ export const MenuEditorPage: React.FC = () => {
                     value={row.free_text}
                     onChange={(e) => updateRow(index, { free_text: e.target.value })}
                     placeholder="補足メモ（任意）"
-                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                    className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -822,7 +822,7 @@ export const MenuEditorPage: React.FC = () => {
           type="button"
           onClick={addRow}
           disabled={rows.length >= MAX_MENU_ROWS}
-          className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white text-sm font-semibold text-[#0b1f3a] hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-[#0e1b2e] dark:text-slate-200 dark:hover:bg-slate-800"
+          className="aquvia-btn-secondary flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl border-dashed text-sm disabled:opacity-40"
         >
           <Plus className="h-4 w-4" />
           <span>メニュー行を追加</span>
@@ -830,29 +830,29 @@ export const MenuEditorPage: React.FC = () => {
       </section>
 
       {/* Bottom Save Bar */}
-      <section className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e]">
-        <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[#0b1f3a] dark:text-slate-200 min-h-[44px] cursor-pointer">
+      <section className="aquvia-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl p-4 sm:p-5">
+        <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--text-primary)] min-h-[44px] cursor-pointer">
           <input
             type="checkbox"
             checked={shareAfter}
             onChange={(e) => setShareAfter(e.target.checked)}
-            className="h-5 w-5 rounded border-slate-300 text-[#0077b6]"
+            className="h-5 w-5 rounded border-[var(--border-strong)] accent-[var(--accent)]"
           />
           <span>保存後に選手へ共有する</span>
         </label>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="min-h-[48px] rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
+            className="aquvia-btn-secondary min-h-[48px] rounded-xl px-4 text-sm whitespace-nowrap"
           >
             キャンセル
           </button>
           <button
             type="submit"
             disabled={submitting || !validation.valid}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0077b6] px-6 text-sm font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
+            className="aquvia-btn-primary inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 text-sm disabled:opacity-50 whitespace-nowrap"
           >
             <Save className="h-4 w-4" />
             <span>{submitting ? '保存中...' : isRevisionMode ? '変更を保存' : 'メニューを保存'}</span>
@@ -865,13 +865,13 @@ export const MenuEditorPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-menu-row-title"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#0e1b2e] space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="aquvia-surface w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <h2
                 id="delete-menu-row-title"
-                className="text-base font-bold text-[#0b1f3a] dark:text-slate-50"
+                className="text-base font-bold text-[var(--text-primary)]"
               >
                 メニュー行を削除しますか？
               </h2>
@@ -879,27 +879,27 @@ export const MenuEditorPage: React.FC = () => {
                 type="button"
                 aria-label="閉じる"
                 onClick={() => setPendingDeleteRowId(null)}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 dark:bg-[#07111e] dark:text-slate-300 space-y-1">
-              <div className="font-semibold text-[#0b1f3a] dark:text-slate-100">
+            <div className="aquvia-surface-elevated rounded-xl p-3 text-xs text-[var(--text-secondary)] space-y-1">
+              <div className="font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                 #{pendingDeleteIndex + 1}{' '}
                 {pendingDeleteRow.is_group_header
                   ? `見出し: ${pendingDeleteRow.instruction || pendingDeleteRow.free_text || '無題'}`
                   : `${pendingDeleteRow.block_type} ${pendingDeleteRow.distance_m}m × ${pendingDeleteRow.reps}t × ${pendingDeleteRow.sets}s (${pendingDeleteRow.stroke})`}
               </div>
-              <p className="text-slate-500 dark:text-slate-400">
+              <p className="text-[var(--text-muted)]">
                 削除を実行するとこの行が編集画面から取り除かれます。キャンセルすると入力中の内容はすべて保持されます。
               </p>
             </div>
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setPendingDeleteRowId(null)}
-                className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="aquvia-btn-secondary min-h-[44px] rounded-xl px-4 text-xs"
               >
                 キャンセル
               </button>

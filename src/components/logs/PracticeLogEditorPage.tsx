@@ -639,7 +639,7 @@ export const PracticeLogEditorPage: React.FC = () => {
       ? `/logs/day/${targetDay.id}`
       : '/logs';
     return (
-      <div className="rounded-2xl border border-rose-300 bg-rose-50 p-6 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 space-y-3">
+      <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-6 text-sm text-[var(--status-danger-text)] space-y-3">
         <p>
           {isEditMode
             ? '練習記録の編集は選手アカウントのみ操作できます。コーチは記録の確認・その日のメモ編集・コメントが可能です。'
@@ -647,7 +647,7 @@ export const PracticeLogEditorPage: React.FC = () => {
         </p>
         <Link
           to={backTo}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 text-xs font-semibold text-rose-900 hover:bg-rose-100 dark:border-rose-700 dark:bg-[#0e1b2e] dark:text-rose-200"
+          className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>{routeDayId || targetDay ? '詳細へ戻る' : '練習記録一覧へ戻る'}</span>
@@ -660,17 +660,17 @@ export const PracticeLogEditorPage: React.FC = () => {
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
               編集する練習メニューを選択
             </h1>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               {routeDay.practice_date} には {routeDayEntries.length} 件の練習記録があります。編集したいメニューを選んでください。
             </p>
           </div>
           <Link
             to={`/logs/day/${routeDay.id}`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>詳細へ戻る</span>
@@ -692,19 +692,19 @@ export const PracticeLogEditorPage: React.FC = () => {
             return (
               <div
                 key={entry.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e]"
+                className="aquvia-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="text-sm font-bold text-[#0b1f3a] dark:text-slate-50">
-                    <span className="font-mono-num mr-1.5 text-xs text-[#0077b6] dark:text-[#38bdf8]">
+                  <div className="text-sm font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+                    <span className="font-mono-num mr-1.5 text-xs text-[var(--accent)]">
                       #{idx + 1}
                     </span>
                     {ver?.title ?? '実施メニュー'}{' '}
-                    <span className="font-mono-num text-xs text-slate-500">
+                    <span className="font-mono-num text-xs text-[var(--text-muted)]">
                       (v{ver?.version_no ?? '?'})
                     </span>
                   </div>
-                  <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+                  <div className="font-mono-num text-xs text-[var(--text-muted)]">
                     予定 {formatDistanceM(planned.totalDistanceM)}
                     {actual.hasStructuredActuals
                       ? ` · 実施 ${formatDistanceM(actual.totalActualDistanceM)}`
@@ -718,7 +718,7 @@ export const PracticeLogEditorPage: React.FC = () => {
 
                 <Link
                   to={`/logs/entry/${entry.id}/edit`}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] whitespace-nowrap"
+                  className="aquvia-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-xs whitespace-nowrap"
                 >
                   この記録を編集
                 </Link>
@@ -732,11 +732,11 @@ export const PracticeLogEditorPage: React.FC = () => {
 
   if (isEditMode && (!targetEntry || !targetDay || !activeVersion)) {
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-600 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] dark:text-slate-300 space-y-4">
+      <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-secondary)] space-y-4">
         <p>編集対象の練習記録が見つかりません。</p>
         <Link
           to="/logs"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
+          className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>練習記録一覧へ戻る</span>
@@ -1095,11 +1095,11 @@ export const PracticeLogEditorPage: React.FC = () => {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
             {isEditMode ? '練習記録の編集' : '練習日の登録'}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {isEditMode
               ? 'このメニューの全セットをまとめて編集・保存できます（コーチのメニュー原本は変更されません）。'
               : '入力内容は自動で端末に下書き保存され、オフラインでも記録できます。'}
@@ -1109,7 +1109,7 @@ export const PracticeLogEditorPage: React.FC = () => {
         {isEditMode && targetDay && (
           <Link
             to={`/logs/day/${targetDay.id}`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>詳細へ戻る</span>
@@ -1118,24 +1118,24 @@ export const PracticeLogEditorPage: React.FC = () => {
       </div>
 
       {draftRestored && (
-        <div className="rounded-2xl border border-[#0077b6]/25 bg-[#0077b6]/5 px-4 py-2.5 text-xs font-medium text-[#0b1f3a] dark:border-[#38bdf8]/30 dark:bg-[#0e1b2e] dark:text-sky-200">
+        <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)]">
           入力途中の下書きを復元しました。
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+        <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
           {errorMsg}
         </div>
       )}
 
       {/* Single Date Input, Day Note, & Menu Version */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="log-practice-date"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="block text-xs font-semibold text-[var(--text-secondary)]"
             >
               練習日（必須）
             </label>
@@ -1148,20 +1148,20 @@ export const PracticeLogEditorPage: React.FC = () => {
                 isDirtyRef.current = true;
                 setPracticeDate(e.target.value);
               }}
-              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
             />
             {!isEditMode &&
               activeDays.some((d) => d.practice_date === practiceDate) && (
-                <p className="mt-1 text-[11px] text-[#0077b6] dark:text-[#38bdf8]">
+                <p className="mt-1 text-[11px] text-[var(--accent)]">
                   この日付には既存の練習記録があるため、同日の記録へ追加されます。
                 </p>
               )}
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="log-day-note"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="block text-xs font-semibold text-[var(--text-secondary)]"
             >
               その日のメモ・体調
             </label>
@@ -1175,20 +1175,20 @@ export const PracticeLogEditorPage: React.FC = () => {
                 setDayNote(e.target.value);
               }}
               placeholder="例: 朝練 25mプール 体調良好"
-              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+              className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
             />
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="log-menu-version-select"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            className="block text-xs font-semibold text-[var(--text-secondary)]"
           >
             使った練習メニュー{isEditMode ? '' : '（必須）'}
           </label>
           {isEditMode ? (
-            <div className="mt-1 flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-[#0b1f3a] dark:border-slate-700 dark:bg-[#07111e]/70 dark:text-slate-100">
+            <div className="aquvia-surface-elevated mt-1 flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
               {activeVersion?.title ?? '実施メニュー'} (v{activeVersion?.version_no ?? '?'})
             </div>
           ) : (
@@ -1200,7 +1200,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                 setSelectedVersionId(e.target.value);
               }}
               required
-              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+              className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
             >
               {sharedVersions.length === 0 ? (
                 <option value="">共有中のメニューがありません</option>
@@ -1214,7 +1214,7 @@ export const PracticeLogEditorPage: React.FC = () => {
             </select>
           )}
           {activeVersion && (
-            <p className="mt-1 font-mono-num text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 font-mono-num text-xs text-[var(--text-muted)]">
               予定総距離 {formatDistanceM(metrics.totalDistanceM)} · {executableRows.length}項目
             </p>
           )}
@@ -1225,10 +1225,10 @@ export const PracticeLogEditorPage: React.FC = () => {
       {activeVersion && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
               セットごとのタイム・評価・メモ
             </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-[var(--text-muted)]">
               チェックで入力欄を開閉できます（閉じても入力内容は消えません）
             </p>
           </div>
@@ -1238,7 +1238,7 @@ export const PracticeLogEditorPage: React.FC = () => {
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl bg-[#0b1f3a]/8 px-3.5 py-2 text-xs font-bold text-[#0b1f3a] dark:bg-[#16345b]/60 dark:text-slate-100"
+                  className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)]"
                 >
                   {row.instruction || row.free_text || 'セクション'}
                 </div>
@@ -1257,13 +1257,13 @@ export const PracticeLogEditorPage: React.FC = () => {
             return (
               <div
                 key={row.id}
-                className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-3"
+                className="aquvia-surface rounded-2xl p-4 space-y-3"
               >
                 {/* Accordion Header */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <label
                     htmlFor={`${rowBase}-toggle`}
-                    className="flex min-h-[44px] flex-1 cursor-pointer items-start gap-2.5 select-none"
+                    className="flex min-h-[44px] flex-1 min-w-0 cursor-pointer items-start gap-2.5 select-none"
                   >
                     <input
                       id={`${rowBase}-toggle`}
@@ -1272,34 +1272,34 @@ export const PracticeLogEditorPage: React.FC = () => {
                       onChange={() => toggleRowExpanded(row.id)}
                       className="sr-only"
                     />
-                    <span className="mt-0.5 shrink-0 text-[#0077b6] dark:text-[#38bdf8]">
+                    <span className="mt-0.5 shrink-0 text-[var(--accent)]">
                       {isExpanded ? (
                         <CheckSquare className="h-5 w-5" />
                       ) : (
-                        <Square className="h-5 w-5 text-slate-400" />
+                        <Square className="h-5 w-5 text-[var(--text-muted)]" />
                       )}
                     </span>
                     <div className="min-w-0 space-y-0.5">
-                      <div className="text-sm font-bold text-[#0b1f3a] dark:text-slate-50">
-                        <span className="text-[#0077b6] dark:text-[#38bdf8] mr-1.5">
+                      <div className="text-sm font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+                        <span className="text-[var(--accent)] mr-1.5">
                           [{row.block_type}]
                         </span>
                         <span className="font-mono-num">
                           {row.distance_m}m × {row.reps}t × {row.sets}s
                         </span>{' '}
                         <span>{row.stroke}</span>{' '}
-                        <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-mono-num text-xs text-[var(--text-muted)]">
                           ({row.intensity} · {formatDistanceM(dist)})
                         </span>
                       </div>
                       {(row.circle || row.hr) && (
-                        <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+                        <div className="font-mono-num text-xs text-[var(--text-muted)]">
                           {row.circle ? `サークル ${row.circle}` : ''}
                           {row.hr ? ` · HR ${row.hr}` : ''}
                         </div>
                       )}
                       {!isExpanded && isRowActive && (
-                        <div className="font-mono-num text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <div className="font-mono-num text-[11px] font-semibold text-[var(--status-success-text)]">
                           入力済み（折りたたみ中 · 当日実施 {formatDistanceM(actualSummary.actualDistanceM)} / {actualSummary.conductedSets}セット · {actualSummary.conductedReps}本）
                         </div>
                       )}
@@ -1310,8 +1310,8 @@ export const PracticeLogEditorPage: React.FC = () => {
                     <span
                       className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
                         isRowActive
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                          : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400'
+                          ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                       }`}
                     >
                       {isRowActive ? '入力済み' : '未入力'}
@@ -1320,9 +1320,9 @@ export const PracticeLogEditorPage: React.FC = () => {
                 </div>
 
                 {isExpanded && (
-                  <div className="space-y-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="space-y-4 border-t border-[var(--border-subtle)] pt-3">
                     {(row.instruction || row.free_text) && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                      <p className="text-xs text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
                         指示: {[row.instruction, row.free_text].filter(Boolean).join(' / ')}
                       </p>
                     )}
@@ -1330,10 +1330,10 @@ export const PracticeLogEditorPage: React.FC = () => {
                     <>
                         {/* Explicit Representative Time & Quick Actions */}
                         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                          <div className="flex-1 max-w-xs">
+                          <div className="flex-1 min-w-0 sm:max-w-xs">
                             <label
                               htmlFor={`${rowBase}-time`}
-                              className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                              className="block text-[11px] font-semibold text-[var(--text-muted)]"
                             >
                               代表タイム（任意・例 31.45 / 1:05.20）
                             </label>
@@ -1348,9 +1348,9 @@ export const PracticeLogEditorPage: React.FC = () => {
                                 }))
                               }
                               placeholder="31.45"
-                              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+                              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
                             />
-                            <p className="mt-1 text-[10px] text-slate-400">
+                            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
                               ※ 未入力時は空のまま保存されます（自動計算は行いません）
                             </p>
                           </div>
@@ -1365,7 +1365,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                     explicitly_conducted: true,
                                   }))
                                 }
-                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0077b6]/35 bg-[#0077b6]/10 px-3 text-xs font-semibold text-[#0b1f3a] hover:bg-[#0077b6]/15 dark:border-[#38bdf8]/40 dark:bg-[#38bdf8]/15 dark:text-sky-200 whitespace-nowrap"
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90 whitespace-nowrap"
                               >
                                 <span>タイム未測定で実施済みにする</span>
                               </button>
@@ -1374,7 +1374,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleClearRowInput(row.id)}
-                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 whitespace-nowrap"
+                                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs whitespace-nowrap"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 <span>この行の入力をクリア</span>
@@ -1398,14 +1398,14 @@ export const PracticeLogEditorPage: React.FC = () => {
                                 key={s.setNumber}
                                 className={`rounded-xl border p-3.5 space-y-3 ${
                                   s.conducted
-                                    ? 'border-slate-200 bg-slate-50/70 dark:border-slate-700/80 dark:bg-[#07111e]/60'
-                                    : 'border-dashed border-slate-300 bg-slate-50/40 dark:border-slate-700 dark:bg-[#07111e]/30'
+                                    ? 'aquvia-surface-elevated'
+                                    : 'border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/50'
                                 }`}
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <label
                                     htmlFor={`${setBase}-conducted`}
-                                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-bold text-[#0b1f3a] dark:text-slate-100 select-none"
+                                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-bold text-[var(--text-primary)] select-none"
                                   >
                                     <input
                                       id={`${setBase}-conducted`}
@@ -1417,10 +1417,10 @@ export const PracticeLogEditorPage: React.FC = () => {
                                           conducted: e.target.checked,
                                         }))
                                       }
-                                      className="h-4 w-4 rounded border-slate-300 text-[#0077b6] focus:ring-[#0077b6]"
+                                      className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent)]"
                                     />
                                     <span>Set {s.setNumber} を実施</span>
-                                    <span className="font-mono-num font-normal text-slate-500 dark:text-slate-400">
+                                    <span className="font-mono-num font-normal text-[var(--text-muted)]">
                                       {s.conducted
                                         ? `(${formatDistanceM(setDistTotal)})`
                                         : '(未実施)'}
@@ -1428,7 +1428,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                   </label>
 
                                   {!s.conducted && (
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    <span className="text-[11px] text-[var(--text-muted)]">
                                       未実施セット（保存されません）
                                     </span>
                                   )}
@@ -1438,10 +1438,10 @@ export const PracticeLogEditorPage: React.FC = () => {
                                   <>
                                     {/* Day-of adjustment for this set */}
                                     <div className="grid grid-cols-2 gap-2.5">
-                                      <div>
+                                      <div className="min-w-0">
                                         <label
                                           htmlFor={`${setBase}-dist`}
-                                          className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                                          className="block text-[11px] font-semibold text-[var(--text-muted)]"
                                         >
                                           当日実施距離 (m)
                                         </label>
@@ -1458,14 +1458,14 @@ export const PracticeLogEditorPage: React.FC = () => {
                                               actualDistM: e.target.value,
                                             }))
                                           }
-                                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                                          className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
                                         />
                                       </div>
 
-                                      <div>
+                                      <div className="min-w-0">
                                         <label
                                           htmlFor={`${setBase}-reps`}
-                                          className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                                          className="block text-[11px] font-semibold text-[var(--text-muted)]"
                                         >
                                           当日実施本数 (本)
                                         </label>
@@ -1483,7 +1483,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                               e.target.value
                                             )
                                           }
-                                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                                          className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
                                         />
                                       </div>
                                     </div>
@@ -1491,15 +1491,15 @@ export const PracticeLogEditorPage: React.FC = () => {
                                     {/* Per-rep individual time grid */}
                                     {repsCount > 0 ? (
                                       <div className="space-y-1.5">
-                                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                        <div className="text-[11px] font-semibold text-[var(--text-muted)]">
                                           各本のタイム（空欄＝タイム未測定で実施）
                                         </div>
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                           {Array.from({ length: repsCount }, (_, rIdx) => (
-                                            <div key={rIdx} className="space-y-1">
+                                            <div key={rIdx} className="space-y-1 min-w-0">
                                               <label
                                                 htmlFor={`${setBase}-rep-${rIdx + 1}`}
-                                                className="block font-mono-num text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                                                className="block font-mono-num text-[11px] font-semibold text-[var(--text-muted)]"
                                               >
                                                 #{rIdx + 1}
                                               </label>
@@ -1516,24 +1516,24 @@ export const PracticeLogEditorPage: React.FC = () => {
                                                   });
                                                 }}
                                                 placeholder="未測定"
-                                                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                                                className="aquvia-input w-full rounded-xl px-2.5 font-mono-num text-base sm:text-sm"
                                               />
                                             </div>
                                           ))}
                                         </div>
                                       </div>
                                     ) : (
-                                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      <p className="text-[11px] text-[var(--text-muted)]">
                                         実施本数が0本のため、このセットは未実施として記録されません。
                                       </p>
                                     )}
 
                                     {/* Set-specific Rating & Memo */}
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                      <div>
+                                      <div className="min-w-0">
                                         <label
                                           htmlFor={`${setBase}-rating`}
-                                          className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                                          className="block text-[11px] font-semibold text-[var(--text-muted)]"
                                         >
                                           Set {s.setNumber} 評価 (1〜5)
                                         </label>
@@ -1546,7 +1546,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                               rating: e.target.value,
                                             }))
                                           }
-                                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                                          className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
                                         >
                                           <option value="">未選択</option>
                                           {[1, 2, 3, 4, 5].map((n) => (
@@ -1557,10 +1557,10 @@ export const PracticeLogEditorPage: React.FC = () => {
                                         </select>
                                       </div>
 
-                                      <div className="sm:col-span-2">
+                                      <div className="sm:col-span-2 min-w-0">
                                         <label
                                           htmlFor={`${setBase}-memo`}
-                                          className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                                          className="block text-[11px] font-semibold text-[var(--text-muted)]"
                                         >
                                           Set {s.setNumber} メモ
                                         </label>
@@ -1575,7 +1575,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                             }))
                                           }
                                           placeholder={`Set ${s.setNumber} の感覚・メモ`}
-                                          className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#0e1b2e]"
+                                          className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
                                         />
                                       </div>
                                     </div>
@@ -1589,14 +1589,14 @@ export const PracticeLogEditorPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleAddSetToRow(row)}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+                              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs whitespace-nowrap"
                             >
                               <Plus className="h-3.5 w-3.5" />
                               <span>セットを追加</span>
                             </button>
 
                             {isRowActive && (
-                              <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+                              <span className="font-mono-num text-xs text-[var(--text-muted)]">
                                 当日実施計: {formatDistanceM(actualSummary.actualDistanceM)} (
                                 {actualSummary.conductedSets}セット · {actualSummary.conductedReps}本)
                               </span>
@@ -1613,15 +1613,15 @@ export const PracticeLogEditorPage: React.FC = () => {
       )}
 
       {/* Overall Entry Summary */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
-        <h2 className="text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
+        <h2 className="text-sm font-bold text-[var(--text-primary)]">
           メニュー全体の振り返り
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="log-total-time"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="block text-xs font-semibold text-[var(--text-secondary)]"
             >
               合計時間（例 45:00 または 1:12.50）
             </label>
@@ -1634,14 +1634,14 @@ export const PracticeLogEditorPage: React.FC = () => {
                 setTotalTimeText(e.target.value);
               }}
               placeholder="45:00"
-              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 font-mono-num text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="log-entry-rating"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="block text-xs font-semibold text-[var(--text-secondary)]"
             >
               全体評価 (1〜5)
             </label>
@@ -1652,7 +1652,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                 isDirtyRef.current = true;
                 setEntryRating(e.target.value);
               }}
-              className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+              className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
             >
               <option value="">未選択</option>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -1664,10 +1664,10 @@ export const PracticeLogEditorPage: React.FC = () => {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="log-entry-impression"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            className="block text-xs font-semibold text-[var(--text-secondary)]"
           >
             感想・メモ
           </label>
@@ -1680,14 +1680,14 @@ export const PracticeLogEditorPage: React.FC = () => {
               setEntryImpression(e.target.value);
             }}
             placeholder="泳ぎの感触、課題、良かった点など"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm dark:border-slate-700 dark:bg-[#07111e]"
+            className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-base sm:text-sm"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting || !activeVersion}
-          className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0077b6] px-6 text-sm font-semibold text-white hover:bg-[#005f92] disabled:opacity-50 dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
+          className="aquvia-btn-primary flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 text-sm disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           <span>

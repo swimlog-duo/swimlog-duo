@@ -53,7 +53,7 @@ export const MenuDetailPrintPage: React.FC = () => {
 
   if (!menu || !activeVersion) {
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-600 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] dark:text-slate-300">
+      <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-secondary)]">
         メニューが見つからないか、閲覧権限がありません。
       </div>
     );
@@ -80,7 +80,7 @@ export const MenuDetailPrintPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {statusError && (
-        <div className="no-print rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+        <div className="no-print rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
           {statusError}
         </div>
       )}
@@ -89,15 +89,15 @@ export const MenuDetailPrintPage: React.FC = () => {
         <div
           className={`no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs font-semibold ${
             syncInfo.state === 'error'
-              ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+              ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
               : syncInfo.state === 'pending' || syncInfo.state === 'syncing'
-              ? 'border-sky-200 bg-sky-50 text-[#0b1f3a] dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-100'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+              : 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
           }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>
+            <span className="break-words [overflow-wrap:anywhere]">
               {syncInfo.state === 'error'
                 ? 'この端末に保存済みですが、クラウドへの送信に失敗しました。上部の「再試行」からお試しください。'
                 : syncInfo.state === 'pending' || syncInfo.state === 'syncing'
@@ -110,9 +110,9 @@ export const MenuDetailPrintPage: React.FC = () => {
       )}
 
       {/* Control Toolbar (Hidden in Print) */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e]">
+      <div className="no-print aquvia-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
         {menu.is_archived ? (
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span className="aquvia-surface-elevated rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
             アーカイブ済み
           </span>
         ) : (
@@ -123,7 +123,7 @@ export const MenuDetailPrintPage: React.FC = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
           >
             <Printer className="h-4 w-4" />
             <span>印刷 / PDF</span>
@@ -135,7 +135,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                 type="button"
                 disabled={statusBusy}
                 onClick={() => void handleStatusChange({ is_shared: !menu.is_shared })}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs disabled:opacity-50 whitespace-nowrap"
               >
                 {menu.is_shared ? (
                   <>
@@ -152,7 +152,7 @@ export const MenuDetailPrintPage: React.FC = () => {
 
               <Link
                 to={`/menus/${menu.id}/revise`}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
+                className="aquvia-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs whitespace-nowrap"
               >
                 <Edit3 className="h-4 w-4" />
                 <span>編集</span>
@@ -163,20 +163,20 @@ export const MenuDetailPrintPage: React.FC = () => {
                   type="button"
                   disabled={statusBusy}
                   onClick={() => setConfirmArchive(true)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-300 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:text-rose-300"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                 >
                   <Archive className="h-4 w-4" />
                   <span>アーカイブ</span>
                 </button>
               ) : (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     disabled={statusBusy}
                     onClick={() =>
                       void handleStatusChange({ is_archived: true, is_shared: false })
                     }
-                    className="min-h-[44px] rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                    className="min-h-[44px] rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 whitespace-nowrap"
                   >
                     アーカイブ確定
                   </button>
@@ -184,7 +184,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                     type="button"
                     disabled={statusBusy}
                     onClick={() => setConfirmArchive(false)}
-                    className="min-h-[44px] rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                    className="aquvia-btn-secondary min-h-[44px] rounded-xl px-3 text-xs whitespace-nowrap"
                   >
                     取消
                   </button>
@@ -196,7 +196,7 @@ export const MenuDetailPrintPage: React.FC = () => {
           {!isCoach && (
             <Link
               to={`/logs/new?versionId=${activeVersion.id}`}
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
+              className="aquvia-btn-primary inline-flex min-h-[44px] items-center rounded-xl px-4 text-xs whitespace-nowrap"
             >
               このメニューで記録開始
             </Link>
@@ -205,17 +205,17 @@ export const MenuDetailPrintPage: React.FC = () => {
       </div>
 
       {/* Poolside / Print-ready Single-Screen Menu Sheet */}
-      <article className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-5">
-        <header className="border-b border-slate-200 pb-4 dark:border-slate-800">
+      <article className="aquvia-surface rounded-2xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none">
+        <header className="border-b border-[var(--border-subtle)] pb-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0b1f3a] dark:text-slate-50">
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
               {activeVersion.title}
             </h1>
-            <span className="font-mono-num text-xl font-bold text-[#0077b6] dark:text-[#38bdf8]">
+            <span className="font-mono-num text-xl font-bold text-[var(--accent)]">
               合計 {formatDistanceM(metrics.totalDistanceM)}
             </span>
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
+          <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-[var(--text-muted)] font-mono-num">
             <span>作成日 {formatIsoToJstDate(activeVersion.created_at)}</span>
             {metrics.byIntensity.map((b) => (
               <span key={b.intensity}>
@@ -224,12 +224,12 @@ export const MenuDetailPrintPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#07111e]/70">
+          <div className="aquvia-surface-elevated mt-3 rounded-xl px-3.5 py-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">
                 サークル基準の予定時間
               </span>
-              <span className="font-mono-num text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+              <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
                 {circleInterval.totalIntervalMs != null
                   ? `${formatCircleDurationLabel(circleInterval.totalIntervalMs)}${
                       circleInterval.hasCircleForAll ? '' : '（一部未設定行を除く）'
@@ -237,7 +237,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                   : circleInterval.summaryText}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
               {circleInterval.totalIntervalMs != null
                 ? '※ 各行の「サークル時間 × 本数 × セット数」の合計です（実際の泳速や休憩時間の実数値ではありません）。'
                 : '※ サークルが未設定のため算出できません（根拠のない推定時間は表示しません）。'}
@@ -252,7 +252,7 @@ export const MenuDetailPrintPage: React.FC = () => {
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl bg-[#0b1f3a]/8 px-3.5 py-2 text-xs font-bold text-[#0b1f3a] dark:bg-[#16345b]/60 dark:text-slate-100"
+                  className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)]"
                 >
                   {row.instruction || row.free_text || 'セクション'}
                 </div>
@@ -263,11 +263,11 @@ export const MenuDetailPrintPage: React.FC = () => {
             return (
               <div
                 key={row.id}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-[#07111e]/60 space-y-1.5"
+                className="aquvia-surface-elevated rounded-xl p-3.5 space-y-1.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
-                    <span className="text-xs font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+                    <span className="text-xs font-semibold text-[var(--accent)]">
                       {row.block_type}
                     </span>
                     <span className="font-mono-num">
@@ -275,19 +275,21 @@ export const MenuDetailPrintPage: React.FC = () => {
                     </span>
                     <span>{row.stroke}</span>
                   </div>
-                  <div className="font-mono-num text-xs font-bold text-[#0077b6] dark:text-[#38bdf8]">
+                  <div className="font-mono-num text-xs font-bold text-[var(--accent)]">
                     {row.intensity} · {formatDistanceM(rowDist)}
                   </div>
                 </div>
                 {(row.circle || row.hr) && (
-                  <div className="font-mono-num text-xs text-slate-600 dark:text-slate-300">
+                  <div className="font-mono-num text-xs text-[var(--text-secondary)]">
                     {row.circle ? `サークル ${row.circle}` : ''}
                     {row.circle && row.hr ? ' · ' : ''}
                     {row.hr ? `HR ${row.hr}` : ''}
                   </div>
                 )}
                 {memo && (
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{memo}</p>
+                  <p className="text-xs text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
+                    {memo}
+                  </p>
                 )}
               </div>
             );
@@ -298,7 +300,7 @@ export const MenuDetailPrintPage: React.FC = () => {
         <div className="hidden md:block print:block overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              <tr className="border-b border-[var(--border-strong)] text-xs font-semibold text-[var(--text-muted)]">
                 <th className="py-2 pr-3">区分</th>
                 <th className="py-2 pr-3">メニュー内容</th>
                 <th className="py-2 pr-3">種目</th>
@@ -308,17 +310,17 @@ export const MenuDetailPrintPage: React.FC = () => {
                 <th className="py-2 pl-3">指示・メモ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[var(--border-subtle)]">
               {rows.map((row) => {
                 if (row.is_group_header) {
                   return (
                     <tr
                       key={row.id}
-                      className="bg-slate-100/80 dark:bg-slate-800/60 print-break-avoid"
+                      className="bg-[var(--bg-elevated)] print:bg-slate-100 print-break-avoid"
                     >
                       <td
                         colSpan={7}
-                        className="py-2 px-2 text-xs font-bold text-[#0b1f3a] dark:text-slate-100"
+                        className="py-2 px-2 text-xs font-bold text-[var(--text-primary)]"
                       >
                         {row.instruction || row.free_text || 'セクション'}
                       </td>
@@ -328,25 +330,25 @@ export const MenuDetailPrintPage: React.FC = () => {
                 const rowDist = computeRowDistance(row);
                 return (
                   <tr key={row.id} className="print-break-avoid">
-                    <td className="py-2.5 pr-3 text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-2.5 pr-3 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap">
                       {row.block_type}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono-num font-semibold text-[#0b1f3a] dark:text-slate-100 whitespace-nowrap">
+                    <td className="py-2.5 pr-3 font-mono-num font-semibold text-[var(--text-primary)] whitespace-nowrap">
                       {row.distance_m}m × {row.reps}t × {row.sets}s
                     </td>
-                    <td className="py-2.5 pr-3 text-xs font-semibold whitespace-nowrap">
+                    <td className="py-2.5 pr-3 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
                       {row.stroke}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono-num text-xs font-bold text-[#0077b6] dark:text-[#38bdf8] whitespace-nowrap">
+                    <td className="py-2.5 pr-3 font-mono-num text-xs font-bold text-[var(--accent)] whitespace-nowrap">
                       {row.intensity}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono-num text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-2.5 pr-3 font-mono-num text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {row.circle || '—'} {row.hr ? `/ HR ${row.hr}` : ''}
                     </td>
-                    <td className="py-2.5 pr-3 text-right font-mono-num font-semibold whitespace-nowrap">
+                    <td className="py-2.5 pr-3 text-right font-mono-num font-semibold text-[var(--text-primary)] whitespace-nowrap">
                       {formatDistanceM(rowDist)}
                     </td>
-                    <td className="py-2.5 pl-3 text-xs text-slate-600 dark:text-slate-300">
+                    <td className="py-2.5 pl-3 text-xs text-[var(--text-secondary)]">
                       {[row.instruction, row.free_text].filter(Boolean).join(' / ') || '—'}
                     </td>
                   </tr>

@@ -139,21 +139,21 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Elite Sports Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#1b3b68] bg-gradient-to-br from-[#0b1f3a] via-[#102d54] to-[#07111e] p-6 sm:p-8 text-white shadow-xl dark:border-slate-800">
-        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[#0077b6]/25 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 -bottom-16 h-64 w-64 rounded-full bg-[#38bdf8]/15 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-          <div className="min-w-0 space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1 text-xs font-bold text-[#38bdf8] backdrop-blur-md border border-white/10">
-              <Zap className="h-3.5 w-3.5 fill-[#38bdf8]" />
-              <span>{isCoach ? 'コーチダッシュボード' : '選手ダッシュボード'} · {session?.displayName || '表示名未設定'}</span>
+      {/* AQUVIA Hero Banner */}
+      <section className="aquvia-surface aquvia-flow-surface rounded-3xl p-5 sm:p-8">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:gap-6">
+          <div className="min-w-0 space-y-2.5">
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+              <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
+              <span className="break-words [overflow-wrap:anywhere]">
+                {isCoach ? 'コーチダッシュボード' : '選手ダッシュボード'} ·{' '}
+                {session?.displayName || '表示名未設定'}
+              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
               {isCoach ? 'チームの練習メニュー管理と進捗指導' : '日々のトレーニングと自己ベスト更新'}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-xl leading-relaxed">
               {isCoach
                 ? '作成したメニューの配信状態管理や、選手ごとのタイム・感想に対するコーチングフィードバックを素早く行えます。'
                 : weeklyStats.todayDay
@@ -166,7 +166,7 @@ export const HomePage: React.FC = () => {
             {isCoach ? (
               <Link
                 to="/menus/new"
-                className="inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-[#0077b6] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-[#0077b6]/30 transition hover:bg-[#0284c7] active:scale-[0.98] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc] whitespace-nowrap"
+                className="aquvia-btn-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
               >
                 <Plus className="h-5 w-5" />
                 <span>新しいメニューを作成</span>
@@ -174,7 +174,7 @@ export const HomePage: React.FC = () => {
             ) : (
               <Link
                 to="/logs/new"
-                className="inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-[#0077b6] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-[#0077b6]/30 transition hover:bg-[#0284c7] active:scale-[0.98] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc] whitespace-nowrap"
+                className="aquvia-btn-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
               >
                 <Plus className="h-5 w-5" />
                 <span>練習を記録する</span>
@@ -186,41 +186,41 @@ export const HomePage: React.FC = () => {
 
       {/* Metrics Grid */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-[#0077b6]/50 hover:shadow-md dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-slate-400">
-            <span>直近7日の総距離</span>
-            <Activity className="h-4 w-4 text-[#0077b6] dark:text-[#38bdf8]" />
+        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
+            <span className="truncate">直近7日の総距離</span>
+            <Activity className="h-4 w-4 shrink-0 text-[var(--accent)]" />
           </div>
-          <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-[#0b1f3a] dark:text-slate-50">
+          <div className="font-mono-num text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             {formatDistanceM(weeklyStats.weekDistance)}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
             過去7日間のトレーニング総量
           </p>
         </div>
 
-        <div className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-[#0077b6]/50 hover:shadow-md dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-slate-400">
-            <span>直近7日の練習</span>
-            <Calendar className="h-4 w-4 text-[#0077b6] dark:text-[#38bdf8]" />
+        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
+            <span className="truncate">直近7日の練習</span>
+            <Calendar className="h-4 w-4 shrink-0 text-[var(--accent)]" />
           </div>
-          <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-[#0b1f3a] dark:text-slate-50">
+          <div className="font-mono-num text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             {weeklyStats.recentDayCount}日 / {weeklyStats.weekSessions}回
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
             継続したトレーニング回数
           </p>
         </div>
 
-        <div className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-[#0077b6]/50 hover:shadow-md dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-slate-400">
-            <span>{isCoach ? '共有中 / 未コメント' : '共有中メニュー'}</span>
-            <ClipboardList className="h-4 w-4 text-[#0077b6] dark:text-[#38bdf8]" />
+        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
+            <span className="truncate">{isCoach ? '共有中 / 未コメント' : '共有中メニュー'}</span>
+            <ClipboardList className="h-4 w-4 shrink-0 text-[var(--accent)]" />
           </div>
-          <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-[#0b1f3a] dark:text-slate-50">
+          <div className="font-mono-num text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             {sharedMenus.length}件
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
             {isCoach
               ? `未コメントの練習記録: ${uncommentedEntryCount}件`
               : '配信中の練習メニュー'}
@@ -229,37 +229,37 @@ export const HomePage: React.FC = () => {
 
         <Link
           to="/settings"
-          className="group min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-[#0077b6] hover:shadow-md dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-1"
+          className="aquvia-surface min-w-0 rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)] space-y-1.5 block min-h-[44px]"
         >
-          <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-slate-400">
-            <span>次の大会まで</span>
-            <Trophy className="h-4 w-4 text-[#0077b6] dark:text-[#38bdf8]" />
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
+            <span className="truncate">次の大会まで</span>
+            <Trophy className="h-4 w-4 shrink-0 text-[var(--accent)]" />
           </div>
           {nextCompetition ? (
             <>
               {nextCompetition.schedule.status === 'ongoing' ? (
-                <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                <div className="text-xl sm:text-3xl font-extrabold text-[var(--status-success-text)]">
                   開催中
                 </div>
               ) : (
-                <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-[#0077b6] dark:text-[#38bdf8]">
+                <div className="font-mono-num text-xl sm:text-3xl font-extrabold text-[var(--accent)] tracking-tight">
                   あと{nextCompetition.schedule.daysUntilStart}日
                 </div>
               )}
               <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="truncate text-xs font-semibold text-[#0b1f3a] dark:text-slate-100">
+                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
                     {nextCompetition.name}
                   </p>
                   {nextCompetition.syncState && nextCompetition.syncState !== 'synced' && (
                     <SyncStatusBadge state={nextCompetition.syncState} compact />
                   )}
                 </div>
-                <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="font-mono-num text-[11px] text-[var(--text-muted)]">
                   {nextCompetition.schedule.dateRangeLabel}
                 </p>
                 {nextCompetitionNote && (
-                  <p className="pt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300 whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                  <p className="pt-0.5 text-[11px] leading-snug text-[var(--text-secondary)] whitespace-pre-line break-words [overflow-wrap:anywhere]">
                     {nextCompetitionNote}
                   </p>
                 )}
@@ -267,10 +267,10 @@ export const HomePage: React.FC = () => {
             </>
           ) : (
             <>
-              <div className="text-xl font-bold text-slate-700 dark:text-slate-200">
+              <div className="text-xl font-bold text-[var(--text-secondary)]">
                 未登録
               </div>
-              <p className="text-[11px] text-[#0077b6] dark:text-[#38bdf8] font-semibold">
+              <p className="text-[11px] text-[var(--accent)] font-semibold">
                 設定から大会を登録
               </p>
             </>
@@ -280,32 +280,32 @@ export const HomePage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Shared / Recent Menus */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0077b6] dark:text-[#38bdf8]">
+        <section className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <ClipboardList className="h-5 w-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
                 {isCoach ? '最近の練習メニュー' : '共有中の練習メニュー'}
               </h2>
             </div>
             <Link
               to="/menus"
-              className="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-[#0077b6] hover:underline dark:text-[#38bdf8]"
+              className="inline-flex min-h-[44px] shrink-0 items-center px-2.5 text-xs font-semibold text-[var(--accent)] hover:underline whitespace-nowrap"
             >
               すべて見る
             </Link>
           </div>
 
           {(isCoach ? dataset.menus.filter((m) => !m.is_archived) : sharedMenus).length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="aquvia-surface-elevated rounded-2xl py-8 px-4 text-center text-sm text-[var(--text-muted)]">
               {isCoach
                 ? 'まだメニューがありません。「新しいメニューを作成」から登録できます。'
                 : '現在共有中の練習メニューはありません。'}
-            </p>
+            </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {(isCoach ? dataset.menus.filter((m) => !m.is_archived) : sharedMenus)
                 .slice(0, 5)
                 .map((menu) => {
@@ -322,26 +322,26 @@ export const HomePage: React.FC = () => {
                     <Link
                       key={menu.id}
                       to={`/menus/${menu.id}`}
-                      className="flex min-h-[64px] items-center justify-between gap-3 py-3.5 transition hover:bg-slate-50/80 dark:hover:bg-slate-800/30 rounded-xl px-3 -mx-3"
+                      className="flex min-h-[64px] items-center justify-between gap-3 py-3.5 transition hover:bg-[var(--bg-elevated)] rounded-xl px-3 -mx-3"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-bold text-[#0b1f3a] dark:text-slate-100">
+                          <span className="truncate text-sm font-bold text-[var(--text-primary)]">
                             {ver?.title ?? '名称未設定メニュー'}
                           </span>
                           {syncStatus.state !== 'synced' && (
                             <SyncStatusBadge state={syncStatus.state} compact />
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
-                          <span className="font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono-num">
+                          <span className="font-semibold text-[var(--accent)]">
                             {formatDistanceM(metrics.totalDistanceM)}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>{statusLabel}</span>
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
                     </Link>
                   );
                 })}
@@ -350,32 +350,32 @@ export const HomePage: React.FC = () => {
         </section>
 
         {/* Recent Practice Days */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0077b6] dark:text-[#38bdf8]">
+        <section className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Activity className="h-5 w-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
                 最近の練習記録
               </h2>
             </div>
             <Link
               to="/logs"
-              className="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-[#0077b6] hover:underline dark:text-[#38bdf8]"
+              className="inline-flex min-h-[44px] shrink-0 items-center px-2.5 text-xs font-semibold text-[var(--accent)] hover:underline whitespace-nowrap"
             >
               すべて見る
             </Link>
           </div>
 
           {activeDays.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="aquvia-surface-elevated rounded-2xl py-8 px-4 text-center text-sm text-[var(--text-muted)]">
               {isCoach
                 ? 'まだ選手の練習記録がありません。メニューを共有すると選手から記録が届きます。'
                 : 'まだ練習記録がありません。「練習を記録する」から記録を追加しましょう。'}
-            </p>
+            </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {activeDays.slice(0, 5).map((day) => {
                 const entries = activeEntries.filter((e) => e.day_id === day.id);
                 const dayDist = entries.reduce((sum, e) => {
@@ -393,18 +393,18 @@ export const HomePage: React.FC = () => {
                   <Link
                     key={day.id}
                     to={`/logs/day/${day.id}`}
-                    className="flex min-h-[64px] items-center justify-between gap-3 py-3.5 transition hover:bg-slate-50/80 dark:hover:bg-slate-800/30 rounded-xl px-3 -mx-3"
+                    className="flex min-h-[64px] items-center justify-between gap-3 py-3.5 transition hover:bg-[var(--bg-elevated)] rounded-xl px-3 -mx-3"
                   >
                     <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#0b1f3a] dark:text-slate-100 font-mono-num">
-                        <Calendar className="h-4 w-4 text-[#0077b6] dark:text-[#38bdf8] shrink-0" />
+                      <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--text-primary)] font-mono-num">
+                        <Calendar className="h-4 w-4 text-[var(--accent)] shrink-0" />
                         <span>{formatYmdWithWeekdayJst(day.practice_date)}</span>
                         {isCoach && entries.length > 0 && (
                           <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-sans font-semibold ${
+                            className={`rounded-md border px-1.5 py-0.5 text-[10px] font-sans font-semibold ${
                               hasUncommented
-                                ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200'
-                                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200'
+                                ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
+                                : 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
                             }`}
                           >
                             {hasUncommented ? '未コメント' : 'コメント済'}
@@ -414,10 +414,10 @@ export const HomePage: React.FC = () => {
                           <SyncStatusBadge state={daySync.state} compact />
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono-num">
                         <span>{entries.length}メニュー</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+                        <span className="font-semibold text-[var(--accent)]">
                           {formatDistanceM(dayDist)}
                         </span>
                         {totalMs > 0 && (
@@ -428,7 +428,7 @@ export const HomePage: React.FC = () => {
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
                   </Link>
                 );
               })}
@@ -439,60 +439,60 @@ export const HomePage: React.FC = () => {
 
       {/* Latest Comment Section (Role-specific) */}
       {isCoach ? (
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+        <section className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0077b6] dark:text-[#38bdf8]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
               <MessageSquare className="h-5 w-5" />
             </div>
-            <h2 className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50">
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
               選手の最新コメント
             </h2>
           </div>
           {latestAthleteComment ? (
             <Link
               to={`/logs/day/${latestAthleteComment.dayId}`}
-              className="block rounded-2xl border border-slate-100 bg-slate-50/70 p-4 transition hover:border-[#0077b6]/40 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#07111e]/60 dark:hover:border-[#38bdf8]/40 space-y-1.5"
+              className="aquvia-surface-elevated block min-h-[44px] rounded-2xl p-4 transition hover:border-[var(--accent-border)] space-y-1.5"
             >
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                <span className="font-mono-num font-semibold text-[#0077b6] dark:text-[#38bdf8]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
+                <span className="font-mono-num font-semibold text-[var(--accent)]">
                   {formatYmdWithWeekdayJst(latestAthleteComment.practiceDate)}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200 break-words [overflow-wrap:anywhere]">
+                <span className="font-semibold text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
                   {latestAthleteComment.menuTitle}
                 </span>
               </div>
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200 whitespace-pre-line break-words [overflow-wrap:anywhere]">
+              <p className="text-sm font-medium text-[var(--text-primary)] whitespace-pre-line break-words [overflow-wrap:anywhere]">
                 {latestAthleteComment.body}
               </p>
             </Link>
           ) : (
-            <p className="py-4 text-sm text-slate-500 dark:text-slate-400">
+            <div className="aquvia-surface-elevated rounded-2xl py-4 px-4 text-sm text-[var(--text-muted)]">
               選手コメントはまだありません
-            </p>
+            </div>
           )}
         </section>
       ) : (
         recentComments.length > 0 && (
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-4">
+          <section className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0077b6] dark:text-[#38bdf8]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <MessageSquare className="h-5 w-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0b1f3a] dark:text-slate-50">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
                 最新のコーチコメント
               </h2>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {recentComments.map((c) => {
                 const entry = activeEntries.find((e) => e.id === c.entry_id);
                 const ver = entry ? versionById.get(entry.menu_version_id) : undefined;
                 return (
                   <div key={c.id} className="py-3 text-sm space-y-1">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
+                    <div className="text-xs text-[var(--text-muted)] font-mono-num">
                       {ver?.title ?? '練習記録'} · {formatIsoToJstDate(c.created_at)}
                     </div>
-                    <p className="text-slate-800 dark:text-slate-200 font-medium">
+                    <p className="text-[var(--text-primary)] font-medium break-words [overflow-wrap:anywhere]">
                       {c.body}
                     </p>
                   </div>

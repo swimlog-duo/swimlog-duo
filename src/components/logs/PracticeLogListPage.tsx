@@ -53,11 +53,11 @@ export const PracticeLogListPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
             練習記録一覧
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {isAthlete
               ? '練習日ごとの実施メニューとタイムを確認・記録できます'
               : '選手の練習記録の確認とアドバイスができます'}
@@ -67,7 +67,7 @@ export const PracticeLogListPage: React.FC = () => {
         {isAthlete && (
           <Link
             to="/logs/new"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0077b6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc] whitespace-nowrap"
+            className="aquvia-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>練習を記録する</span>
@@ -76,7 +76,7 @@ export const PracticeLogListPage: React.FC = () => {
       </div>
 
       {days.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] dark:text-slate-400">
+        <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
           {isAthlete
             ? 'まだ練習記録がありません。「練習を記録する」から最初の記録を作成してください。'
             : '選手から登録された練習記録はまだありません。'}
@@ -105,30 +105,30 @@ export const PracticeLogListPage: React.FC = () => {
               <Link
                 key={day.id}
                 to={`/logs/day/${day.id}`}
-                className="block rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-[#0077b6] dark:border-slate-800/80 dark:bg-[#0e1b2e] dark:hover:border-[#38bdf8]"
+                className="aquvia-surface block min-h-[44px] rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 font-mono-num text-base font-bold text-[#0b1f3a] dark:text-slate-50">
-                    <Calendar className="h-4 w-4 text-[#0077b6] dark:text-[#38bdf8]" />
+                  <div className="flex flex-wrap items-center gap-2 font-mono-num text-base font-bold text-[var(--text-primary)]">
+                    <Calendar className="h-4 w-4 text-[var(--accent)] shrink-0" />
                     <span>{formatYmdWithWeekdayJst(day.practice_date)}</span>
                     {daySyncInfo.state !== 'synced' && (
-                      <SyncStatusBadge state={daySyncInfo.state} compact />
+                      <SyncStatusBadge state={daySyncInfo.state} compact className="font-sans" />
                     )}
                   </div>
-                  <div className="flex items-center gap-2 font-mono-num text-sm font-bold text-[#0077b6] dark:text-[#38bdf8]">
+                  <div className="flex items-center gap-2 font-mono-num text-sm font-bold text-[var(--accent)]">
                     <span>{formatDistanceM(totalDistance)}</span>
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
                   </div>
                 </div>
 
                 {day.note && (
-                  <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                  <p className="mt-1.5 text-xs text-[var(--text-secondary)] line-clamp-2 break-words [overflow-wrap:anywhere]">
                     {day.note}
                   </p>
                 )}
 
                 {entries.length > 0 && (
-                  <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                  <div className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
                     {entries.map((entry) => {
                       const ver = versionById.get(entry.menu_version_id);
                       const detailParts: string[] = [];
@@ -141,13 +141,13 @@ export const PracticeLogListPage: React.FC = () => {
                       return (
                         <div
                           key={entry.id}
-                          className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300"
+                          className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]"
                         >
-                          <span className="font-semibold">
+                          <span className="font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                             {ver?.title ?? 'メニュー'} (v{ver?.version_no ?? '?'})
                           </span>
                           {detailParts.length > 0 && (
-                            <span className="font-mono-num text-slate-500 dark:text-slate-400">
+                            <span className="font-mono-num text-[var(--text-muted)]">
                               {detailParts.join(' · ')}
                             </span>
                           )}

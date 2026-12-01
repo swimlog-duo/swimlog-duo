@@ -2,9 +2,105 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  /* =========================================================
+   * Light Theme: PURE × GRAPHITE (Independent Light Design)
+   * ========================================================= */
   :root {
     --font-sans: "Plus Jakarta Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Canvas & Surfaces */
+    --bg-canvas: #f4f6f9;
+    --bg-surface: #ffffff;
+    --bg-elevated: #edf1f6;
+    --bg-subtle: #e5ebf3;
+    --bg-glass: rgba(255, 255, 255, 0.88);
+    --bg-brand-stage: #07090d;
+
+    /* Typography */
+    --text-primary: #0b1220;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+
+    /* Borders & Dividers */
+    --border-subtle: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.18);
+
+    /* Accent (Deep Flow Aqua - AA Contrast on Light) */
+    --accent: #0077b6;
+    --accent-hover: #005f94;
+    --accent-soft: rgba(0, 119, 182, 0.10);
+    --accent-border: rgba(0, 119, 182, 0.28);
+    --accent-ink: #ffffff;
+    --focus-ring: #0077b6;
+
+    /* Semantic Status */
+    --status-success-bg: #ecfdf5;
+    --status-success-border: rgba(5, 150, 105, 0.28);
+    --status-success-text: #065f46;
+
+    --status-warning-bg: #fffbeb;
+    --status-warning-border: rgba(217, 119, 6, 0.30);
+    --status-warning-text: #92400e;
+
+    --status-danger-bg: #fff1f2;
+    --status-danger-border: rgba(225, 29, 72, 0.28);
+    --status-danger-text: #9f1239;
+
+    /* Elevation & Flow Motifs */
+    --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.05), 0 4px 12px rgba(11, 18, 32, 0.03);
+    --shadow-elevated: 0 12px 32px rgba(11, 18, 32, 0.10);
+    --flow-highlight: rgba(0, 119, 182, 0.07);
+    --flow-streak: rgba(15, 23, 42, 0.045);
+  }
+
+  /* =========================================================
+   * Dark Theme: OBSIDIAN × DEEP FLOW × GRAPHITE
+   * ========================================================= */
+  .dark {
+    /* Canvas & Surfaces */
+    --bg-canvas: #05070a;
+    --bg-surface: #0f131a;
+    --bg-elevated: #161b24;
+    --bg-subtle: #1d2430;
+    --bg-glass: rgba(9, 12, 17, 0.86);
+    --bg-brand-stage: #000000;
+
+    /* Typography */
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #8492a6;
+
+    /* Borders & Dividers */
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    /* Accent (Restrained Electric Aqua) */
+    --accent: #38bdf8;
+    --accent-hover: #7dd3fc;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --accent-border: rgba(56, 189, 248, 0.34);
+    --accent-ink: #05070a;
+    --focus-ring: #38bdf8;
+
+    /* Semantic Status */
+    --status-success-bg: rgba(16, 185, 129, 0.12);
+    --status-success-border: rgba(52, 211, 153, 0.28);
+    --status-success-text: #6ee7b7;
+
+    --status-warning-bg: rgba(245, 158, 11, 0.12);
+    --status-warning-border: rgba(251, 191, 36, 0.28);
+    --status-warning-text: #fcd34d;
+
+    --status-danger-bg: rgba(244, 63, 94, 0.12);
+    --status-danger-border: rgba(251, 113, 133, 0.30);
+    --status-danger-text: #fda4af;
+
+    /* Elevation & Flow Motifs */
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.28);
+    --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.65);
+    --flow-highlight: rgba(56, 189, 248, 0.085);
+    --flow-streak: rgba(255, 255, 255, 0.04);
   }
 
   html {
@@ -15,7 +111,10 @@
   }
 
   body {
-    @apply bg-[#f4f7fb] text-[#0b1f3a] dark:bg-[#07111e] dark:text-slate-50 antialiased;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
     overscroll-behavior-y: contain;
@@ -34,7 +133,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #0ea5e9;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }
@@ -45,6 +144,130 @@
   select,
   textarea {
     font-size: 16px;
+  }
+}
+
+@layer components {
+  /* 44px Minimum Touch Targets */
+  .tap-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .tap-row {
+    min-height: 44px;
+  }
+
+  /* Surfaces & Glass Bars */
+  .aquvia-surface {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+  }
+
+  .aquvia-surface-elevated {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .aquvia-glass {
+    background-color: var(--bg-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  /* Inputs */
+  .aquvia-input {
+    min-height: 44px;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .dark .aquvia-input {
+    background-color: var(--bg-canvas);
+  }
+
+  .aquvia-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .aquvia-input:focus {
+    border-color: var(--accent);
+    outline: none;
+  }
+
+  /* Buttons (44px+ Guaranteed) */
+  .aquvia-btn-primary {
+    min-height: 44px;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+    transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
+  }
+
+  .aquvia-btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+
+  .aquvia-btn-secondary {
+    min-height: 44px;
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .aquvia-btn-secondary:hover:not(:disabled) {
+    background-color: var(--bg-subtle);
+  }
+
+  /* Restrained Deep Flow Decorative Surfaces (Non-intrusive) */
+  .aquvia-flow-surface {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .aquvia-flow-surface::before {
+    content: "";
+    position: absolute;
+    inset: -35% -15% auto -15%;
+    height: 150%;
+    pointer-events: none;
+    background:
+      radial-gradient(68% 48% at 88% 12%, var(--flow-highlight), transparent 70%),
+      radial-gradient(55% 42% at 12% 92%, var(--flow-streak), transparent 72%);
+  }
+
+  .aquvia-flow-stage {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-brand-stage);
+  }
+
+  .aquvia-flow-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(75% 55% at 82% 18%, rgba(56, 189, 248, 0.14), transparent 70%),
+      radial-gradient(65% 50% at 18% 88%, rgba(255, 255, 255, 0.06), transparent 72%);
+  }
+
+  .aquvia-flow-divider {
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--border-subtle) 18%,
+      var(--accent-border) 50%,
+      var(--border-subtle) 82%,
+      transparent 100%
+    );
   }
 }
 
@@ -62,9 +285,26 @@
 }
 
 @media print {
+  :root,
+  .dark {
+    --bg-canvas: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f8fafc;
+    --text-primary: #000000;
+    --text-secondary: #1e293b;
+    --text-muted: #475569;
+    --border-subtle: #cbd5e1;
+    --border-strong: #94a3b8;
+  }
+
   body {
     background: #ffffff !important;
     color: #000000 !important;
+  }
+
+  .aquvia-flow-surface::before,
+  .aquvia-flow-stage::before {
+    display: none !important;
   }
 
   .no-print {

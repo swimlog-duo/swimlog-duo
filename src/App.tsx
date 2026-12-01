@@ -27,12 +27,16 @@ const AuthenticatedApp: React.FC = () => {
       <div
         role="status"
         aria-label="AQUVIA 起動中"
-        className="min-h-screen flex items-center justify-center bg-black px-6 py-8"
+        className="relative min-h-screen flex items-center justify-center overflow-hidden bg-black px-6 py-8"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_45%_at_80%_15%,rgba(56,189,248,0.10),transparent_70%),radial-gradient(50%_40%_at_20%_85%,rgba(255,255,255,0.04),transparent_72%)]"
+        />
         <img
           src={`${import.meta.env.BASE_URL}assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png`}
           alt="AQUVIA — 挑戦を共有し、成長をともに。"
-          className="w-full max-w-[320px] sm:max-w-[400px] h-auto aspect-square object-contain select-none"
+          className="relative z-10 w-full max-w-[320px] sm:max-w-[400px] h-auto aspect-square object-contain select-none"
         />
       </div>
     );

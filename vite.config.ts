@@ -50,6 +50,10 @@ export default defineConfig(({ command }) => {
           clientsClaim: true,
           skipWaiting: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: [
+            '**/assets/aistudio/D51AC5B3*',
+            '**/assets/aistudio/D9EF1414*',
+          ],
           navigateFallback: `${base}index.html`,
           runtimeCaching: [
             {

@@ -87,11 +87,11 @@ export const MenuListPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#0b1f3a] dark:text-slate-50">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
             練習メニュー一覧
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {isCoach
               ? 'メニューの作成・編集・共有切替ができます'
               : 'コーチから共有された練習メニューを確認し、記録できます'}
@@ -101,7 +101,7 @@ export const MenuListPage: React.FC = () => {
         {isCoach && (
           <Link
             to="/menus/new"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0077b6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc] whitespace-nowrap"
+            className="aquvia-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>新規作成</span>
@@ -112,7 +112,7 @@ export const MenuListPage: React.FC = () => {
       {/* Search + Filter Controls */}
       <div className="space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
           <label htmlFor="menu-search-input" className="sr-only">
             メニュー検索
           </label>
@@ -122,12 +122,12 @@ export const MenuListPage: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="メニュー名・種目・強度・指示で検索"
-            className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-10 pr-4 text-sm text-[#0b1f3a] focus:border-[#0077b6] focus:outline-none dark:border-slate-700 dark:bg-[#0e1b2e] dark:text-slate-100"
+            className="aquvia-input w-full rounded-xl pl-10 pr-4 text-sm"
           />
         </div>
 
         {isCoach && (
-          <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-200/75 p-1 dark:bg-[#0e1b2e]">
+          <div className="aquvia-surface-elevated flex gap-1 overflow-x-auto rounded-xl p-1">
             {coachTabs.map((tab) => (
               <button
                 key={tab.id}
@@ -135,8 +135,8 @@ export const MenuListPage: React.FC = () => {
                 onClick={() => setFilter(tab.id)}
                 className={`min-h-[44px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                   filter === tab.id
-                    ? 'bg-[#0b1f3a] text-white shadow-sm dark:bg-[#38bdf8] dark:text-[#0b1f3a]'
-                    : 'text-slate-600 hover:text-[#0b1f3a] dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -148,7 +148,7 @@ export const MenuListPage: React.FC = () => {
 
       {/* Menu Cards */}
       {filteredMenus.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] dark:text-slate-400">
+        <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
           該当するメニューがありません。
         </div>
       ) : (
@@ -168,13 +168,13 @@ export const MenuListPage: React.FC = () => {
             return (
               <div
                 key={menu.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800/80 dark:bg-[#0e1b2e] space-y-3"
+                className="aquvia-surface flex flex-col justify-between rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-3 min-w-0"
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <Link
                       to={`/menus/${menu.id}`}
-                      className="inline-flex min-h-[44px] items-center text-base font-bold text-[#0b1f3a] hover:text-[#0077b6] dark:text-slate-50 dark:hover:text-[#38bdf8]"
+                      className="inline-flex min-h-[44px] min-w-0 items-center text-base font-bold text-[var(--text-primary)] hover:text-[var(--accent)] break-words [overflow-wrap:anywhere]"
                     >
                       {ver?.title ?? '名称未設定メニュー'}
                     </Link>
@@ -182,22 +182,24 @@ export const MenuListPage: React.FC = () => {
                       type="button"
                       onClick={() => void toggleTemplateFlag(menu.id, !isTemplate)}
                       aria-label={isTemplate ? 'テンプレート解除' : 'テンプレート登録'}
-                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                      className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] shrink-0"
                     >
                       <Bookmark
                         className={`h-4 w-4 ${
-                          isTemplate
-                            ? 'fill-[#0077b6] text-[#0077b6] dark:fill-[#38bdf8] dark:text-[#38bdf8]'
-                            : ''
+                          isTemplate ? 'fill-[var(--accent)] text-[var(--accent)]' : ''
                         }`}
                       />
                     </button>
                   </div>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
-                    <span>{formatMenuStatusLabel(status)}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono-num">
+                    <span className="font-sans font-medium text-[var(--text-secondary)]">
+                      {formatMenuStatusLabel(status)}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span>{formatDistanceM(metrics.totalDistanceM)}</span>
+                    <span className="font-semibold text-[var(--accent)]">
+                      {formatDistanceM(metrics.totalDistanceM)}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span>{rows.length}行</span>
                     {circleInterval.totalIntervalMs != null && (
@@ -214,9 +216,12 @@ export const MenuListPage: React.FC = () => {
                   </div>
 
                   {metrics.byIntensity.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300 font-mono-num">
+                    <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-mono-num">
                       {metrics.byIntensity.map((item) => (
-                        <span key={item.intensity}>
+                        <span
+                          key={item.intensity}
+                          className="aquvia-surface-elevated rounded-md px-2 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                        >
                           {item.intensity}: {formatDistanceM(item.distance_m)} ({item.percentage}%)
                         </span>
                       ))}
@@ -224,20 +229,20 @@ export const MenuListPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
                   <Link
                     to={`/menus/${menu.id}`}
-                    className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="aquvia-btn-secondary inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-xs whitespace-nowrap"
                   >
                     詳細・印刷
                   </Link>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {isCoach && (
                       <button
                         type="button"
                         onClick={() => navigate(`/menus/new?copyFrom=${menu.id}`)}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs whitespace-nowrap"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>複製作成</span>
@@ -246,7 +251,7 @@ export const MenuListPage: React.FC = () => {
                     {!isCoach && ver && (
                       <Link
                         to={`/logs/new?versionId=${ver.id}`}
-                        className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0077b6] px-4 text-xs font-semibold text-white hover:bg-[#005f92] dark:bg-[#38bdf8] dark:text-[#0b1f3a] dark:hover:bg-[#7dd3fc]"
+                        className="aquvia-btn-primary inline-flex min-h-[44px] items-center rounded-xl px-4 text-xs whitespace-nowrap"
                       >
                         このメニューで記録
                       </Link>
