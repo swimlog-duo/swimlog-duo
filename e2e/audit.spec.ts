@@ -30,17 +30,24 @@ async function auditScreen(
   await page.waitForLoadState('domcontentloaded');
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await Promise.all(
-      Array.from(document.images).map((img) => {
-        if (img.complete) {
-          return img.decode ? img.decode().catch(() => undefined) : Promise.resolve();
-        }
-        return new Promise<void>((resolve) => {
-          img.addEventListener('load', () => resolve(), { once: true });
-          img.addEventListener('error', () => resolve(), { once: true });
-        });
-      })
-    );
+    const visibleImages = Array.from(document.images).filter((img) => {
+      const rect = img.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    await Promise.race([
+      Promise.all(
+        visibleImages.map((img) => {
+          if (img.complete) {
+            return img.decode ? img.decode().catch(() => undefined) : Promise.resolve();
+          }
+          return new Promise<void>((resolve) => {
+            img.addEventListener('load', () => resolve(), { once: true });
+            img.addEventListener('error', () => resolve(), { once: true });
+          });
+        })
+      ),
+      new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+    ]);
   });
   await page.waitForTimeout(200);
   if (!options?.preserveScroll) {
@@ -2187,7 +2194,9 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     const logoBox = await loginLogo.boundingBox();
     expect(logoBox).not.toBeNull();
     if (logoBox) {
-      expect(Math.abs(logoBox.width - logoBox.height)).toBeLessThan(2);
+      expect(logoBox.width).toBeGreaterThan(220);
+      expect(logoBox.height).toBeGreaterThan(100);
+      expect(Math.abs(logoBox.width / logoBox.height - 1036 / 548)).toBeLessThan(0.05);
     }
 
     const iconHrefs = await page.evaluate(() => ({
@@ -2222,6 +2231,7 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
       '/aquvia-pwa-512x512-v2.png',
       '/aquvia-pwa-maskable-512x512-v2.png',
       '/aquvia-symbol.png',
+      '/assets/backgrounds/aquvia-logo-cutout.png',
       '/assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png',
     ]) {
       const resp = await page.request.get(assetPath);

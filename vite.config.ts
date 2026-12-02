@@ -49,7 +49,7 @@ export default defineConfig(({ command }) => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}', 'assets/aquvia_*.jpg'],
           globIgnores: [
             '**/assets/aistudio/D51AC5B3*',
             '**/assets/aistudio/D9EF1414*',

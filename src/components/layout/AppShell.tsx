@@ -14,6 +14,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSwimData } from '../../hooks/useSwimData';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
+import { AquviaWaterBackdrop } from '../common/AquviaWaterBackdrop';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -38,7 +39,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="relative min-h-screen flex flex-col bg-transparent text-[var(--text-primary)]">
+      <AquviaWaterBackdrop variant="wave" />
       {/* Top Sticky Glass Header */}
       <header className="no-print sticky top-0 z-30 border-b border-[var(--border-subtle)] aquvia-glass pt-safe">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6">
@@ -138,7 +140,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </header>
 
       {/* Main Scrollable Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6 pb-28 md:pb-10">
+      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6 pb-28 md:pb-10">
         {children}
       </main>
 

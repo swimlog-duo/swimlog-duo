@@ -16,6 +16,7 @@ import { useSwimData } from '../../hooks/useSwimData';
 import { getSupabaseConfigError } from '../../lib/supabase';
 import type { AccountSlot } from '../../types/domain';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
+import { AquviaWaterBackdrop } from '../common/AquviaWaterBackdrop';
 
 export const LoginScreen: React.FC = () => {
   const {
@@ -70,28 +71,23 @@ export const LoginScreen: React.FC = () => {
   const athleteMeta = slotMetas.athlete;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-7 text-[var(--text-primary)] flex items-center justify-center">
-      <div className="w-full max-w-md space-y-5">
-        {/* Official Logo Stage Banner (Intact PNG on Obsidian Flow Stage matching Mockups 1 & 8) */}
-        <div className="relative overflow-hidden rounded-3xl bg-black px-6 pt-6 pb-6 text-center text-white border border-white/10 shadow-[var(--shadow-elevated)] aquvia-flow-stage">
+    <div className="relative min-h-screen bg-transparent px-4 py-7 text-[var(--text-primary)] flex items-center justify-center">
+      <AquviaWaterBackdrop variant="splash" />
+      <div className="relative z-10 w-full max-w-md space-y-5">
+        {/* Official Cutout Logo Integrated Directly Over Water Splash (No Box/Panel) */}
+        <div className="relative flex flex-col items-center pt-2 pb-1 text-center">
+          <h1 className="sr-only">AQUVIA</h1>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-[radial-gradient(85%_90%_at_50%_100%,rgba(56,189,248,0.28),transparent_72%)]"
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-32 w-72 rounded-full blur-2xl bg-sky-400/10 dark:bg-sky-400/20"
           />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent"
+          <img
+            src={`${import.meta.env.BASE_URL}assets/backgrounds/aquvia-logo-cutout.png`}
+            alt="AQUVIA — 挑戦を共有し、成長をともに。"
+            className="relative w-full max-w-[268px] sm:max-w-[300px] h-auto object-contain select-none invert opacity-90 dark:invert-0 dark:opacity-100 drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)] dark:drop-shadow-[0_4px_18px_rgba(56,189,248,0.26)]"
           />
-          <div className="relative flex flex-col items-center gap-3">
-            <h1 className="sr-only">AQUVIA</h1>
-            <img
-              src={`${import.meta.env.BASE_URL}assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png`}
-              alt="AQUVIA — 挑戦を共有し、成長をともに。"
-              className="w-full max-w-[230px] sm:max-w-[260px] h-auto aspect-square object-contain select-none mix-blend-screen"
-            />
-            <div className="relative z-10 pt-1">
-              <PWAInstallButton />
-            </div>
+          <div className="relative z-10 mt-3 empty:hidden">
+            <PWAInstallButton />
           </div>
         </div>
 
@@ -207,7 +203,9 @@ export const LoginScreen: React.FC = () => {
         {/* Centered Hairline Divider (Mockup 2) */}
         <div className="flex items-center gap-3 px-2" aria-hidden="true">
           <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-          <span className="text-xs font-medium text-[var(--text-muted)]">または</span>
+          <span className="rounded-full bg-[var(--bg-canvas)]/75 px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)] backdrop-blur-xs">
+            または
+          </span>
           <div className="h-px flex-1 bg-[var(--border-subtle)]" />
         </div>
 

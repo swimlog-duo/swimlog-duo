@@ -8,6 +8,7 @@ import {
   normalizeDisplayName,
   validateDisplayNameInput,
 } from '../../utils/displayName';
+import { AquviaWaterBackdrop } from '../common/AquviaWaterBackdrop';
 
 export const DisplayNameSetupScreen: React.FC = () => {
   const { activeSlot, session, slotMetas, switchSlot, signOutSlot } = useAuth();
@@ -49,8 +50,9 @@ export const DisplayNameSetupScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-8 text-[var(--text-primary)] flex items-center justify-center">
-      <div className="w-full max-w-md space-y-5">
+    <div className="relative min-h-screen bg-transparent px-4 py-8 text-[var(--text-primary)] flex items-center justify-center">
+      <AquviaWaterBackdrop variant="splash" />
+      <div className="relative z-10 w-full max-w-md space-y-5">
         <div className="aquvia-flow-stage rounded-3xl border border-white/10 px-6 py-5 text-center text-white shadow-[var(--shadow-card)]">
           <div className="relative z-10">
             <div className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-sky-300">

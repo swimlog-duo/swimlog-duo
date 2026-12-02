@@ -904,7 +904,7 @@ export const PracticeLogDetailPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-log-modal-title"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-[100] flex items-center sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
           <div className="aquvia-surface w-full max-w-md rounded-3xl border-[var(--status-danger-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
