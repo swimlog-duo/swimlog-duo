@@ -1,5 +1,10 @@
 import type { RecordHistoryRow } from '../types/database';
 import type { AppDatasetSnapshot } from '../types/domain';
+import { getTodayJst } from './dateJst';
+import {
+  calculateMenuMetrics,
+  computeActualEntryDistanceM,
+} from './swimCalculations';
 
 export interface LatestAthleteComment {
   dayId: string;
@@ -259,4 +264,98 @@ export function getLatestAthleteComment(
 
 export function formatCompetitionGoalNote(note: string | null | undefined): string {
   return (note ?? '').trim();
+}
+
+export interface TodayPracticeProgress {
+  date: string;
+  hasLoggedToday: boolean;
+  todayEntryCount: number;
+  plannedDistanceM: number;
+  actualDistanceM: number;
+  remainingDistanceM: number;
+  completionPercent: number;
+  hasStructuredActuals: boolean;
+}
+
+export function computeTodayPracticeProgress(
+  dataset: Pick<
+    AppDatasetSnapshot,
+    'practice_days' | 'practice_entries' | 'set_results' | 'menu_versions'
+  >,
+  referenceDate?: string
+): TodayPracticeProgress {
+  const date = referenceDate || getTodayJst();
+  const todayDayIds = new Set(
+    dataset.practice_days
+      .filter((d) => !d.is_deleted && d.practice_date === date)
+      .map((d) => d.id)
+  );
+
+  const todayEntries = dataset.practice_entries.filter(
+    (e) => !e.is_deleted && todayDayIds.has(e.day_id)
+  );
+
+  if (todayEntries.length === 0) {
+    return {
+      date,
+      hasLoggedToday: false,
+      todayEntryCount: 0,
+      plannedDistanceM: 0,
+      actualDistanceM: 0,
+      remainingDistanceM: 0,
+      completionPercent: 0,
+      hasStructuredActuals: false,
+    };
+  }
+
+  const versionById = new Map(dataset.menu_versions.map((v) => [v.id, v]));
+  const setResultsByEntryId = new Map<string, typeof dataset.set_results>();
+  for (const sr of dataset.set_results) {
+    if (sr.is_deleted) continue;
+    const list = setResultsByEntryId.get(sr.entry_id) ?? [];
+    list.push(sr);
+    setResultsByEntryId.set(sr.entry_id, list);
+  }
+
+  let plannedDistanceM = 0;
+  let actualDistanceM = 0;
+  let hasStructuredActuals = false;
+
+  for (const entry of todayEntries) {
+    const ver = versionById.get(entry.menu_version_id);
+    const rows = ver?.content?.rows ?? [];
+    const executableRows = rows.filter((r) => !r.is_group_header);
+    const entryPlanned = calculateMenuMetrics(rows).totalDistanceM;
+    plannedDistanceM += entryPlanned;
+
+    const entrySetResults = setResultsByEntryId.get(entry.id) ?? [];
+    if (entrySetResults.length > 0) {
+      const actualInfo = computeActualEntryDistanceM(executableRows, entrySetResults);
+      if (actualInfo.hasStructuredActuals) {
+        hasStructuredActuals = true;
+      }
+      actualDistanceM += actualInfo.totalActualDistanceM;
+    } else {
+      actualDistanceM += entryPlanned;
+    }
+  }
+
+  const remainingDistanceM = Math.max(0, plannedDistanceM - actualDistanceM);
+  const completionPercent =
+    plannedDistanceM > 0
+      ? Math.min(100, Math.max(0, Math.round((actualDistanceM / plannedDistanceM) * 100)))
+      : actualDistanceM > 0
+      ? 100
+      : 0;
+
+  return {
+    date,
+    hasLoggedToday: true,
+    todayEntryCount: todayEntries.length,
+    plannedDistanceM,
+    actualDistanceM,
+    remainingDistanceM,
+    completionPercent,
+    hasStructuredActuals,
+  };
 }

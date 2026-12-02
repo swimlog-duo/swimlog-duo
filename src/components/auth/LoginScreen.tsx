@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { AlertCircle, Eye, EyeOff, KeyRound, ShieldCheck, UserCheck, WifiOff } from 'lucide-react';
+import {
+  AlertCircle,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  ShieldCheck,
+  User,
+  UserCheck,
+  WifiOff,
+} from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSwimData } from '../../hooks/useSwimData';
@@ -60,26 +70,26 @@ export const LoginScreen: React.FC = () => {
   const athleteMeta = slotMetas.athlete;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-8 text-[var(--text-primary)] flex items-center justify-center">
+    <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-7 text-[var(--text-primary)] flex items-center justify-center">
       <div className="w-full max-w-md space-y-5">
-        <div className="relative overflow-hidden rounded-3xl bg-black px-5 pt-3 pb-5 text-center text-white border border-white/10 shadow-[var(--shadow-elevated)]">
+        {/* Official Logo Stage Banner (Intact PNG on Obsidian Flow Stage matching Mockups 1 & 8) */}
+        <div className="relative overflow-hidden rounded-3xl bg-black px-6 pt-6 pb-6 text-center text-white border border-white/10 shadow-[var(--shadow-elevated)] aquvia-flow-stage">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_50%_at_85%_15%,rgba(56,189,248,0.14),transparent_70%),radial-gradient(55%_45%_at_15%_90%,rgba(255,255,255,0.05),transparent_72%)]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-[radial-gradient(85%_90%_at_50%_100%,rgba(56,189,248,0.28),transparent_72%)]"
           />
-          <div className="relative z-10 flex flex-col items-center gap-2">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent"
+          />
+          <div className="relative flex flex-col items-center gap-3">
             <h1 className="sr-only">AQUVIA</h1>
             <img
               src={`${import.meta.env.BASE_URL}assets/aistudio/514BB7CA-2E71-413B-AF2C-A634A9B2D97B_c7558613.png`}
               alt="AQUVIA — 挑戦を共有し、成長をともに。"
-              className="w-full max-w-[230px] sm:max-w-[270px] h-auto aspect-square object-contain select-none"
+              className="w-full max-w-[230px] sm:max-w-[260px] h-auto aspect-square object-contain select-none mix-blend-screen"
             />
-            <div className="inline-flex flex-wrap items-center justify-center gap-2">
-              <span className="rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-200 uppercase">
-                β ベータ版
-              </span>
-            </div>
-            <div className="pt-1">
+            <div className="relative z-10 pt-1">
               <PWAInstallButton />
             </div>
           </div>
@@ -103,44 +113,80 @@ export const LoginScreen: React.FC = () => {
           </div>
         )}
 
-        {/* Saved 2-Account Slots */}
-        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-            アカウント枠の選択
-          </h2>
+        {/* Account Selection Section (Mockup 2 Stacked Cards) */}
+        <section className="space-y-3">
+          <div className="text-center space-y-1">
+            <h2 className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+              アカウント選択
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              ログインするアカウントを選択してください
+            </p>
+          </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-2.5">
             {(['coach', 'athlete'] as AccountSlot[]).map((slot) => {
-              const meta = slot === 'coach' ? coachMeta : athleteMeta;
+              const isCoachSlot = slot === 'coach';
+              const meta = isCoachSlot ? coachMeta : athleteMeta;
               const isSelected = selectedSlot === slot;
               const pending = meta ? allOutboxCounts[meta.userId] ?? 0 : 0;
+              const roleTitle = isCoachSlot ? 'コーチ' : '選手';
+              const roleSubtitle = isCoachSlot ? 'チーム管理・指導者' : '練習記録・分析';
+
               return (
                 <button
                   key={slot}
                   type="button"
+                  aria-label={isCoachSlot ? 'コーチ枠' : '選手枠'}
+                  aria-pressed={isSelected}
                   onClick={() => handleSelectSlot(slot)}
-                  className={`min-h-[64px] rounded-xl border p-3 text-left transition ${
+                  className={`w-full min-h-[76px] flex items-center justify-between gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-all ${
                     isSelected
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]'
+                      ? 'border-[var(--accent)] bg-[var(--bg-surface)] ring-1 ring-[var(--accent-border)] shadow-[var(--shadow-card)]'
+                      : 'aquvia-surface hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-[var(--text-primary)]">
-                      {slot === 'coach' ? 'コーチ枠' : '選手枠'}
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors ${
+                        isCoachSlot
+                          ? 'bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <User className="h-6 w-6" />
                     </span>
-                    {meta && (
-                      <UserCheck className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-                    )}
-                  </div>
-                  <div className="mt-1 truncate text-xs text-[var(--text-secondary)]">
-                    {meta ? meta.displayName || '表示名未設定' : '未ログイン'}
-                  </div>
-                  {pending > 0 && (
-                    <div className="mt-0.5 font-mono-num text-[11px] font-semibold text-[var(--status-warning-text)]">
-                      未送信 {pending}件
+
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-[var(--text-primary)]">
+                          {roleTitle}
+                        </span>
+                        {meta && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)]">
+                            <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate max-w-[130px]">
+                              {meta.displayName || '表示名未設定'}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] truncate">
+                        {meta ? `${roleSubtitle} · 保存済み` : `${roleSubtitle} · 未ログイン`}
+                      </p>
+                      {pending > 0 && (
+                        <p className="font-mono-num text-[11px] font-semibold text-[var(--status-warning-text)]">
+                          未送信 {pending}件
+                        </p>
+                      )}
                     </div>
-                  )}
+                  </div>
+
+                  <ChevronRight
+                    className={`h-4 w-4 shrink-0 transition-transform ${
+                      isSelected ? 'text-[var(--accent)] translate-x-0.5' : 'text-[var(--text-muted)]'
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -151,17 +197,24 @@ export const LoginScreen: React.FC = () => {
               type="button"
               disabled={isLoading}
               onClick={() => void switchSlot(selectedSlot)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
+              className="w-full min-h-[46px] rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] transition hover:opacity-90"
             >
               保持中の「{slotMetas[selectedSlot]?.displayName || (selectedSlot === 'coach' ? 'コーチ（表示名未設定）' : '選手（表示名未設定）')}」セッションで続行
             </button>
           )}
+        </section>
+
+        {/* Centered Hairline Divider (Mockup 2) */}
+        <div className="flex items-center gap-3 px-2" aria-hidden="true">
+          <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+          <span className="text-xs font-medium text-[var(--text-muted)]">または</span>
+          <div className="h-px flex-1 bg-[var(--border-subtle)]" />
         </div>
 
-        {/* Sign-in Form */}
+        {/* Sign-in Form Card */}
         <form
           onSubmit={handleSubmit}
-          className="aquvia-surface rounded-2xl p-5 space-y-4"
+          className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-4"
         >
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
             <KeyRound className="h-4 w-4 text-[var(--accent)]" />
@@ -171,7 +224,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {(localError || authError) && (
-            <div className="flex items-start gap-2 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger-text)]">
+            <div className="flex items-start gap-2 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger-text)]">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{localError || authError}</span>
             </div>
@@ -192,7 +245,7 @@ export const LoginScreen: React.FC = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="aquvia-input w-full rounded-xl px-3.5 py-2 text-sm"
+              className="aquvia-input w-full rounded-2xl px-4 py-2.5 text-sm"
             />
           </div>
 
@@ -212,13 +265,13 @@ export const LoginScreen: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="aquvia-input w-full rounded-xl pl-3.5 pr-12 py-2 text-sm"
+                className="aquvia-input w-full rounded-2xl pl-4 pr-12 py-2.5 text-sm"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'パスワードを隠す' : 'パスワードを表示'}
-                className="tap-target absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                className="tap-target absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -228,7 +281,7 @@ export const LoginScreen: React.FC = () => {
           <button
             type="submit"
             disabled={submitting || isLoading || !isConfigured || !isOnline}
-            className="aquvia-btn-primary w-full min-h-[48px] rounded-xl px-4 py-2.5 text-sm disabled:opacity-50"
+            className="aquvia-btn-pill w-full px-6 py-3 text-sm disabled:opacity-50"
           >
             {submitting ? '確認中...' : 'ログイン'}
           </button>

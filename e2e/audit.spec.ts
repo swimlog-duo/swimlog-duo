@@ -28,6 +28,20 @@ async function auditScreen(
   options?: { fullPage?: boolean; preserveScroll?: boolean }
 ): Promise<void> {
   await page.waitForLoadState('domcontentloaded');
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      Array.from(document.images).map((img) => {
+        if (img.complete) {
+          return img.decode ? img.decode().catch(() => undefined) : Promise.resolve();
+        }
+        return new Promise<void>((resolve) => {
+          img.addEventListener('load', () => resolve(), { once: true });
+          img.addEventListener('error', () => resolve(), { once: true });
+        });
+      })
+    );
+  });
   await page.waitForTimeout(200);
   if (!options?.preserveScroll) {
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -179,7 +193,7 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByRole('img', { name: 'AQUVIA — 挑戦を共有し、成長をともに。' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'AQUVIA' })).toHaveCount(1);
     await expect(page.getByText('認証状態とオフラインデータを確認中...')).toHaveCount(0);
-    await expect(page.getByText('β ベータ版')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'アカウント選択' })).toBeVisible();
     await auditScreen(page, '01_LoginScreen_Mobile', '01-login-mobile.png');
 
     // Password visibility toggle
@@ -1846,11 +1860,12 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByText('共有テスト大会')).toBeVisible({ timeout: 10_000 });
 
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
-    await expect(page.getByText('次の大会まで')).toBeVisible();
-    await expect(page.getByText('共有テスト大会')).toBeVisible();
+    await expect(page.getByText('次の大会まで', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '共有テスト大会' })).toBeVisible();
     await auditScreen(page, '18_AthleteHome_SharedComp_Mobile', '18-athlete-home-shared-comp.png');
 
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('分析').click();
+    await expect(page.getByRole('heading', { name: '練習データの分析' })).toBeVisible();
     await expect(page.getByText('共有テスト大会')).toBeVisible();
     await expect(page.getByText('2027-03-10 〜 2027-03-11')).toBeVisible();
 
@@ -2087,7 +2102,7 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await expect.poll(() => mock.state.competitions.length, { timeout: 10_000 }).toBe(1);
 
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
-    await expect(page.getByText('春季スプリント大会')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '春季スプリント大会' })).toBeVisible();
 
     // 設定から長文（50文字以上）の目標メモを追記 -> 選手・コーチ双方ホームで表示＆横はみ出しなし
     const longGoalNote =
@@ -2102,8 +2117,8 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
 
     // 選手ホームで確認（ライト＆ダーク）
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
-    await expect(page.getByText('春季スプリント大会')).toBeVisible();
-    await expect(page.getByText(longGoalNote)).toBeVisible();
+    await expect(page.getByRole('heading', { name: '春季スプリント大会' })).toBeVisible();
+    await expect(page.getByText(longGoalNote).first()).toBeVisible();
     await auditScreen(page, '20_AthleteHome_CompNote_Light', '20-athlete-home-comp-note-light.png');
 
     // 選手が練習記録を感想付きで保存
@@ -2133,8 +2148,8 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await expect(page.getByText('良いキャッチ感覚ですね！次回も継続しましょう')).toBeVisible();
 
     await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
-    await expect(page.getByText('春季スプリント大会')).toBeVisible();
-    await expect(page.getByText(longGoalNote)).toBeVisible();
+    await expect(page.getByRole('heading', { name: '春季スプリント大会' })).toBeVisible();
+    await expect(page.getByText(longGoalNote).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: '選手の最新コメント' })).toBeVisible();
     await expect(page.getByText('最新のコーチコメント')).toHaveCount(0);
     await expect(page.getByText('ホーム確認用インターバル').first()).toBeVisible();

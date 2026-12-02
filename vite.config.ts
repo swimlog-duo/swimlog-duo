@@ -53,6 +53,7 @@ export default defineConfig(({ command }) => {
           globIgnores: [
             '**/assets/aistudio/D51AC5B3*',
             '**/assets/aistudio/D9EF1414*',
+            '**/mockup-viewer.html',
           ],
           navigateFallback: `${base}index.html`,
           runtimeCaching: [

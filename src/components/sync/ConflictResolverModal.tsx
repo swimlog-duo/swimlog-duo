@@ -398,7 +398,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
       aria-modal="true"
       aria-labelledby="conflict-modal-title"
     >
-      <div className="aquvia-surface max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5">
+      <div className="aquvia-surface max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <AlertTriangle className="h-6 w-6 shrink-0 text-[var(--status-danger-text)] mt-0.5" />
@@ -418,7 +418,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] shrink-0"
+            className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -433,7 +433,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
               type="button"
               disabled={refreshing || busy}
               onClick={() => void handleRefreshServer()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? '取得中...' : '最新の記録を確認'}</span>
@@ -447,7 +447,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
               type="button"
               disabled={refreshing || busy}
               onClick={() => void handleRefreshServer()}
-              className="aquvia-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs disabled:opacity-50"
+              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? '取得中...' : '最新値を再確認'}</span>
@@ -504,7 +504,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                 rows={3}
                 value={mergedNote}
                 onChange={(e) => setMergedNote(e.target.value)}
-                className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
+                className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-sm"
               />
             </div>
           )}
@@ -525,7 +525,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                     value={mergedTimeText}
                     onChange={(e) => setMergedTimeText(e.target.value)}
                     placeholder="未入力"
-                    className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
                   />
                 </div>
 
@@ -536,7 +536,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                   {mergedSetEdits.map((s) => (
                     <div
                       key={s.setNumber}
-                      className="aquvia-surface rounded-xl p-3 space-y-2"
+                      className="aquvia-surface rounded-2xl p-3 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-[var(--text-primary)]">
@@ -567,7 +567,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                                 )
                               );
                             }}
-                            className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                            className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
                           >
                             <option value="">未選択</option>
                             {[1, 2, 3, 4, 5].map((n) => (
@@ -598,7 +598,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                                 )
                               );
                             }}
-                            className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                            className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
                           />
                         </div>
                       </div>
@@ -621,7 +621,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       type="text"
                       value={mergedTimeText}
                       onChange={(e) => setMergedTimeText(e.target.value)}
-                      className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 font-mono-num text-sm"
+                      className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 font-mono-num text-sm"
                     />
                   </div>
                   <div className="min-w-0">
@@ -635,7 +635,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       id="conflict-merged-rating"
                       value={mergedRating}
                       onChange={(e) => setMergedRating(e.target.value)}
-                      className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
+                      className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-sm"
                     >
                       <option value="">未評価</option>
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -658,7 +658,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                     rows={2}
                     value={mergedImpression}
                     onChange={(e) => setMergedImpression(e.target.value)}
-                    className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-sm"
                   />
                 </div>
               </>
@@ -681,7 +681,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                     setMergedCompName(e.target.value);
                     if (mergeError) setMergeError(null);
                   }}
-                  className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                  className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
                 />
               </div>
 
@@ -705,7 +705,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       }
                       if (mergeError) setMergeError(null);
                     }}
-                    className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
                   />
                 </div>
                 <div className="min-w-0">
@@ -724,7 +724,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                       setMergedCompEndDate(e.target.value);
                       if (mergeError) setMergeError(null);
                     }}
-                    className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
                   />
                 </div>
               </div>
@@ -741,7 +741,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
                   type="text"
                   value={mergedCompNote}
                   onChange={(e) => setMergedCompNote(e.target.value)}
-                  className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                  className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
                 />
               </div>
 
@@ -770,7 +770,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleUseServer()}
-            className="aquvia-btn-secondary rounded-xl px-4 py-2 text-sm disabled:opacity-50"
+            className="aquvia-btn-secondary min-h-[44px] rounded-full px-4 py-2 text-sm disabled:opacity-50"
           >
             保存済みの最新を採用（入力を取下げ）
           </button>
@@ -778,7 +778,7 @@ export const ConflictResolverModal: React.FC<ConflictResolverModalProps> = ({
             type="button"
             disabled={busy || serverRevision == null}
             onClick={() => void handleSaveMerged()}
-            className="aquvia-btn-primary inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm disabled:opacity-50"
+            className="aquvia-btn-pill inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2 text-sm disabled:opacity-50"
           >
             <Check className="h-4 w-4" />
             <span>入力内容で統合して保存</span>

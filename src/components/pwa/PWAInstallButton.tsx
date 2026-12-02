@@ -19,7 +19,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
       <button
         type="button"
         onClick={install}
-        className="aquvia-btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm active:scale-[0.98] whitespace-nowrap shrink-0"
+        className="aquvia-btn-pill inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2 text-sm active:scale-[0.98] whitespace-nowrap shrink-0"
       >
         <Download className="h-4 w-4" />
         <span>{compact ? 'アプリ化' : 'ホーム画面に追加'}</span>
@@ -33,7 +33,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="aquvia-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm whitespace-nowrap shrink-0"
+          className="aquvia-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm whitespace-nowrap shrink-0"
         >
           <Share className="h-4 w-4 text-[var(--accent)]" />
           <span>{compact ? 'iPhoneに追加' : 'iPhoneホーム画面に追加'}</span>
@@ -46,7 +46,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
             aria-modal="true"
             aria-labelledby="ios-pwa-guide-title"
           >
-            <div className="aquvia-surface aquvia-flow-surface w-full max-w-sm rounded-2xl p-6 shadow-[var(--shadow-elevated)]">
+            <div className="aquvia-surface aquvia-flow-surface w-full max-w-sm rounded-3xl p-6 shadow-[var(--shadow-elevated)]">
               <div className="relative z-10">
                 <div className="flex items-center justify-between gap-4">
                   <h3
@@ -59,7 +59,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
                     type="button"
                     onClick={() => setShowIOSGuide(false)}
                     aria-label="閉じる"
-                    className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                    className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -90,7 +90,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
-                  className="aquvia-btn-primary mt-6 w-full min-h-[44px] rounded-xl py-2.5 text-sm"
+                  className="aquvia-btn-pill mt-6 w-full min-h-[48px] py-2.5 text-sm"
                 >
                   わかりました
                 </button>

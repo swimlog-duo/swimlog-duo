@@ -53,7 +53,7 @@ export const MenuDetailPrintPage: React.FC = () => {
 
   if (!menu || !activeVersion) {
     return (
-      <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-secondary)]">
+      <div className="aquvia-surface rounded-3xl p-8 text-center text-sm text-[var(--text-secondary)]">
         メニューが見つからないか、閲覧権限がありません。
       </div>
     );
@@ -80,14 +80,14 @@ export const MenuDetailPrintPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {statusError && (
-        <div className="no-print rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
+        <div className="no-print rounded-3xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
           {statusError}
         </div>
       )}
 
       {(saveNotice || syncInfo.state !== 'synced') && (
         <div
-          className={`no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+          className={`no-print flex flex-wrap items-center justify-between gap-2 rounded-3xl border px-4 py-3 text-xs font-semibold ${
             syncInfo.state === 'error'
               ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
               : syncInfo.state === 'pending' || syncInfo.state === 'syncing'
@@ -110,9 +110,9 @@ export const MenuDetailPrintPage: React.FC = () => {
       )}
 
       {/* Control Toolbar (Hidden in Print) */}
-      <div className="no-print aquvia-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+      <div className="no-print aquvia-surface flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
         {menu.is_archived ? (
-          <span className="aquvia-surface-elevated rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+          <span className="aquvia-surface-elevated rounded-full px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
             アーカイブ済み
           </span>
         ) : (
@@ -123,7 +123,7 @@ export const MenuDetailPrintPage: React.FC = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
           >
             <Printer className="h-4 w-4" />
             <span>印刷 / PDF</span>
@@ -135,7 +135,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                 type="button"
                 disabled={statusBusy}
                 onClick={() => void handleStatusChange({ is_shared: !menu.is_shared })}
-                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs disabled:opacity-50 whitespace-nowrap"
+                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs disabled:opacity-50 whitespace-nowrap"
               >
                 {menu.is_shared ? (
                   <>
@@ -152,7 +152,7 @@ export const MenuDetailPrintPage: React.FC = () => {
 
               <Link
                 to={`/menus/${menu.id}/revise`}
-                className="aquvia-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs whitespace-nowrap"
+                className="aquvia-btn-pill inline-flex min-h-[44px] items-center gap-1.5 px-5 text-xs whitespace-nowrap"
               >
                 <Edit3 className="h-4 w-4" />
                 <span>編集</span>
@@ -163,7 +163,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                   type="button"
                   disabled={statusBusy}
                   onClick={() => setConfirmArchive(true)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                 >
                   <Archive className="h-4 w-4" />
                   <span>アーカイブ</span>
@@ -176,7 +176,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                     onClick={() =>
                       void handleStatusChange({ is_archived: true, is_shared: false })
                     }
-                    className="min-h-[44px] rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 whitespace-nowrap"
+                    className="min-h-[44px] rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 whitespace-nowrap"
                   >
                     アーカイブ確定
                   </button>
@@ -184,7 +184,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                     type="button"
                     disabled={statusBusy}
                     onClick={() => setConfirmArchive(false)}
-                    className="aquvia-btn-secondary min-h-[44px] rounded-xl px-3 text-xs whitespace-nowrap"
+                    className="aquvia-btn-secondary min-h-[44px] rounded-full px-4 text-xs whitespace-nowrap"
                   >
                     取消
                   </button>
@@ -196,7 +196,7 @@ export const MenuDetailPrintPage: React.FC = () => {
           {!isCoach && (
             <Link
               to={`/logs/new?versionId=${activeVersion.id}`}
-              className="aquvia-btn-primary inline-flex min-h-[44px] items-center rounded-xl px-4 text-xs whitespace-nowrap"
+              className="aquvia-btn-pill inline-flex min-h-[44px] items-center px-5 text-xs whitespace-nowrap"
             >
               このメニューで記録開始
             </Link>
@@ -205,7 +205,7 @@ export const MenuDetailPrintPage: React.FC = () => {
       </div>
 
       {/* Poolside / Print-ready Single-Screen Menu Sheet */}
-      <article className="aquvia-surface rounded-2xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none">
+      <article className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none">
         <header className="border-b border-[var(--border-subtle)] pb-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
@@ -224,7 +224,7 @@ export const MenuDetailPrintPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="aquvia-surface-elevated mt-3 rounded-xl px-3.5 py-2.5">
+          <div className="aquvia-surface-elevated mt-3 rounded-2xl px-3.5 py-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)]">
                 サークル基準の予定時間
@@ -252,7 +252,7 @@ export const MenuDetailPrintPage: React.FC = () => {
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)]"
+                  className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)]"
                 >
                   {row.instruction || row.free_text || 'セクション'}
                 </div>
@@ -263,7 +263,7 @@ export const MenuDetailPrintPage: React.FC = () => {
             return (
               <div
                 key={row.id}
-                className="aquvia-surface-elevated rounded-xl p-3.5 space-y-1.5"
+                className="aquvia-surface-elevated rounded-2xl p-3.5 space-y-1.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--text-primary)]">

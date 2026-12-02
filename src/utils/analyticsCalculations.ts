@@ -214,3 +214,118 @@ export function computeAnalyticsSummary(
     personalBests,
   };
 }
+
+export interface AnalyticsPeriodBucket {
+  key: string;
+  label: string;
+  distanceM: number;
+}
+
+function shiftYmd(dateStr: string, deltaDays: number): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return dateStr;
+  }
+  const utc = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+  const yy = utc.getUTCFullYear();
+  const mm = String(utc.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(utc.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function formatShortMonthDay(dateStr: string): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || !Number.isFinite(parts[1]) || !Number.isFinite(parts[2])) {
+    return dateStr;
+  }
+  return `${parts[1]}/${parts[2]}`;
+}
+
+export function computeAnalyticsPeriodBuckets(
+  activeDays: PracticeDayRow[],
+  activeEntries: PracticeEntryRow[],
+  menuVersionsMap: Map<string, { content?: { rows?: MenuItemRow[] } }>,
+  range: 'week' | 'month' | 'year',
+  referenceDate?: string
+): AnalyticsPeriodBucket[] {
+  const refDate = referenceDate || new Date().toISOString().slice(0, 10);
+  const validDays = activeDays.filter((d) => !d.is_deleted);
+  const validEntries = activeEntries.filter((e) => !e.is_deleted);
+
+  const dayDateById = new Map(validDays.map((d) => [d.id, d.practice_date]));
+  const distanceByDate = new Map<string, number>();
+
+  for (const entry of validEntries) {
+    const dateStr = dayDateById.get(entry.day_id);
+    if (!dateStr) continue;
+    const ver = menuVersionsMap.get(entry.menu_version_id);
+    const rows = ver?.content?.rows ?? [];
+    let entryDist = 0;
+    for (const r of rows) {
+      if (r.is_group_header) continue;
+      const dist = Math.max(0, r.distance_m || 0);
+      const reps = Math.max(0, r.reps || 0);
+      const sets = Math.max(0, r.sets || 0);
+      entryDist += dist * reps * sets;
+    }
+    distanceByDate.set(dateStr, (distanceByDate.get(dateStr) ?? 0) + entryDist);
+  }
+
+  if (range === 'week') {
+    const buckets: AnalyticsPeriodBucket[] = [];
+    for (let offset = -6; offset <= 0; offset += 1) {
+      const dateStr = shiftYmd(refDate, offset);
+      buckets.push({
+        key: dateStr,
+        label: formatShortMonthDay(dateStr),
+        distanceM: distanceByDate.get(dateStr) ?? 0,
+      });
+    }
+    return buckets;
+  }
+
+  if (range === 'month') {
+    const buckets: AnalyticsPeriodBucket[] = [];
+    // 10 buckets x 3 days covering the last 30 days (-29 .. 0)
+    for (let b = 0; b < 10; b += 1) {
+      const startOffset = -29 + b * 3;
+      const startDate = shiftYmd(refDate, startOffset);
+      let bucketDist = 0;
+      for (let d = 0; d < 3; d += 1) {
+        const ymd = shiftYmd(refDate, startOffset + d);
+        bucketDist += distanceByDate.get(ymd) ?? 0;
+      }
+      buckets.push({
+        key: startDate,
+        label: formatShortMonthDay(startDate),
+        distanceM: bucketDist,
+      });
+    }
+    return buckets;
+  }
+
+  // 'year': 12 monthly buckets ending at referenceDate's year-month
+  const [refY, refM] = refDate.split('-').map(Number);
+  const baseYear = Number.isFinite(refY) ? refY : new Date().getUTCFullYear();
+  const baseMonth = Number.isFinite(refM) ? refM : new Date().getUTCMonth() + 1;
+
+  const distanceByYm = new Map<string, number>();
+  for (const [dateStr, dist] of distanceByDate.entries()) {
+    const ym = dateStr.slice(0, 7);
+    distanceByYm.set(ym, (distanceByYm.get(ym) ?? 0) + dist);
+  }
+
+  const buckets: AnalyticsPeriodBucket[] = [];
+  for (let offset = -11; offset <= 0; offset += 1) {
+    const dt = new Date(Date.UTC(baseYear, baseMonth - 1 + offset, 1));
+    const yy = dt.getUTCFullYear();
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const ym = `${yy}-${mm}`;
+    buckets.push({
+      key: ym,
+      label: `${dt.getUTCMonth() + 1}月`,
+      distanceM: distanceByYm.get(ym) ?? 0,
+    });
+  }
+  return buckets;
+}

@@ -6,14 +6,18 @@ import {
   Copy,
   Download,
   Edit2,
+  KeyRound,
   Link2,
   LogOut,
   Plus,
   RefreshCw,
   Save,
   Trash2,
+  Trophy,
   Unlink,
   Upload,
+  User,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -462,23 +466,56 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-[var(--text-primary)]">
+        <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
           設定
         </h1>
         <PWAInstallButton />
       </div>
 
+      {/* Top Profile Hero Card (Mockup 7) */}
+      {session && (
+        <section className="aquvia-hero-banner rounded-3xl p-5 sm:p-6">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-300 via-sky-500 to-cyan-600 text-white shadow-[0_0_24px_rgba(56,189,248,0.28)]">
+                <User className="h-7 w-7" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-lg font-extrabold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+                  {normalizeDisplayName(session.displayName) || '表示名未設定'}
+                </div>
+                <div className="text-xs font-medium text-[var(--text-muted)]">
+                  {session.role === 'coach' ? 'コーチアカウント' : '選手アカウント'}
+                </div>
+              </div>
+            </div>
+
+            {activePair && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-1 text-xs font-bold text-[var(--status-success-text)] shrink-0">
+                <Link2 className="h-3.5 w-3.5" />
+                <span>ペア接続中</span>
+              </span>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Display Name Settings */}
       {session && (
-        <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+        <section className="aquvia-surface rounded-3xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
-                表示名の変更（{session.role === 'coach' ? 'コーチ' : '選手'}）
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                アプリ内に表示される自分の名前を変更できます。
-              </p>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                <User className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  表示名の変更（{session.role === 'coach' ? 'コーチ' : '選手'}）
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  アプリ内に表示される自分の名前を変更できます。
+                </p>
+              </div>
             </div>
             <span className="font-mono-num text-xs text-[var(--text-muted)] shrink-0">
               {[...normalizeDisplayName(displayNameDraft)].length} / {DISPLAY_NAME_MAX_LENGTH}文字
@@ -504,7 +541,7 @@ export const SettingsPage: React.FC = () => {
                   if (profileSaveError) setProfileSaveError(null);
                 }}
                 placeholder={session.role === 'coach' ? '例: 佐藤 コーチ' : '例: 田中 太郎'}
-                className="aquvia-input flex-1 min-w-0 rounded-xl px-3 text-sm"
+                className="aquvia-input flex-1 min-w-0 rounded-2xl px-3.5 text-sm"
               />
               <button
                 type="submit"
@@ -514,7 +551,7 @@ export const SettingsPage: React.FC = () => {
                   isUpdatingProfile ||
                   normalizeDisplayName(displayNameDraft) === normalizeDisplayName(session.displayName)
                 }
-                className="aquvia-btn-primary inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-xs disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--cta-contrast-bg)] hover:bg-[var(--cta-contrast-hover)] text-[var(--cta-contrast-ink)] font-bold px-5 text-xs disabled:opacity-50 whitespace-nowrap transition"
               >
                 <Save className="h-4 w-4" />
                 <span>{isUpdatingProfile ? '更新中...' : '表示名を保存'}</span>
@@ -543,14 +580,19 @@ export const SettingsPage: React.FC = () => {
 
       {/* Password Change Section */}
       {session && (
-        <section className="aquvia-surface rounded-2xl p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              パスワードの変更（{session.role === 'coach' ? 'コーチ' : '選手'}）
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              現在のアカウントのパスワードを変更します。
-            </p>
+        <section className="aquvia-surface rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+              <KeyRound className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                パスワードの変更（{session.role === 'coach' ? 'コーチ' : '選手'}）
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                現在のアカウントのパスワードを変更します。
+              </p>
+            </div>
           </div>
 
           <form onSubmit={handleUpdatePassword} className="space-y-3">
@@ -571,7 +613,7 @@ export const SettingsPage: React.FC = () => {
                   if (passwordSaveMessage) setPasswordSaveMessage(null);
                   if (passwordSaveError) setPasswordSaveError(null);
                 }}
-                className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                className="aquvia-input mt-1 w-full rounded-2xl px-3.5 text-sm"
               />
             </div>
 
@@ -593,7 +635,7 @@ export const SettingsPage: React.FC = () => {
                   if (passwordSaveMessage) setPasswordSaveMessage(null);
                   if (passwordSaveError) setPasswordSaveError(null);
                 }}
-                className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                className="aquvia-input mt-1 w-full rounded-2xl px-3.5 text-sm"
               />
             </div>
 
@@ -615,14 +657,14 @@ export const SettingsPage: React.FC = () => {
                   if (passwordSaveMessage) setPasswordSaveMessage(null);
                   if (passwordSaveError) setPasswordSaveError(null);
                 }}
-                className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                className="aquvia-input mt-1 w-full rounded-2xl px-3.5 text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={!isOnline || isUpdatingPassword}
-              className="aquvia-btn-primary inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-xs disabled:opacity-50"
+              className="aquvia-btn-primary inline-flex items-center justify-center gap-1.5 rounded-full px-5 text-xs disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               <span>{isUpdatingPassword ? '更新中...' : 'パスワードを変更'}</span>
@@ -649,14 +691,19 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {/* 2-Account Slot Management */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            アカウントの切替
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            コーチと選手を同じ端末で切り替えられます。切り替え後も下書きや未送信データは保持されます。
-          </p>
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Users className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              アカウントの切替
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              コーチと選手を同じ端末で切り替えられます。切り替え後も下書きや未送信データは保持されます。
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -698,7 +745,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={isUpdatingProfile}
                       onClick={() => void switchSlot(slot)}
-                      className="aquvia-btn-primary rounded-xl px-3.5 text-xs disabled:opacity-50"
+                      className="aquvia-btn-primary rounded-full px-4 text-xs disabled:opacity-50"
                     >
                       {meta ? 'この枠へ切替' : 'この枠でログイン'}
                     </button>
@@ -708,7 +755,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={isUpdatingProfile}
                       onClick={() => void signOutSlot(slot)}
-                      className="aquvia-btn-secondary inline-flex items-center gap-1 rounded-xl px-3 text-xs disabled:opacity-50"
+                      className="aquvia-btn-secondary inline-flex items-center gap-1 rounded-full px-3.5 text-xs disabled:opacity-50"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>サインアウト</span>
@@ -722,15 +769,20 @@ export const SettingsPage: React.FC = () => {
       </section>
 
       {/* Sync Status & Pending Queue */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              データの同期状況
-            </h2>
-            {lastSyncMessage && (
-              <p className="text-xs text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">{lastSyncMessage}</p>
-            )}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+              <RefreshCw className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                データの同期状況
+              </h2>
+              {lastSyncMessage && (
+                <p className="text-xs text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">{lastSyncMessage}</p>
+              )}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {errorItems.length > 1 && (
@@ -738,7 +790,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 disabled={isSyncing || !isOnline}
                 onClick={() => void retryAllErroredItems()}
-                className="min-h-[44px] rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 text-xs font-semibold text-[var(--status-warning-text)] hover:opacity-90 disabled:opacity-50"
+                className="min-h-[44px] rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 text-xs font-semibold text-[var(--status-warning-text)] hover:opacity-90 disabled:opacity-50"
               >
                 すべて再試行
               </button>
@@ -747,7 +799,7 @@ export const SettingsPage: React.FC = () => {
               type="button"
               disabled={isSyncing || !isOnline}
               onClick={() => void syncNow()}
-              className="aquvia-btn-primary inline-flex items-center gap-2 rounded-xl px-4 text-xs disabled:opacity-50"
+              className="aquvia-btn-primary inline-flex items-center gap-2 rounded-full px-4 text-xs disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>今すぐ同期する</span>
@@ -782,7 +834,7 @@ export const SettingsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedConflict(item)}
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-rose-600 px-3.5 font-semibold text-white hover:bg-rose-700"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-rose-600 px-3.5 font-semibold text-white hover:bg-rose-700"
                     >
                       <AlertTriangle className="h-3.5 w-3.5" />
                       <span>競合を解決</span>
@@ -793,7 +845,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={isSyncing || !isOnline}
                       onClick={() => void retryErroredItem(item)}
-                      className="aquvia-btn-secondary rounded-xl px-3.5 text-xs disabled:opacity-50"
+                      className="aquvia-btn-secondary rounded-full px-3.5 text-xs disabled:opacity-50"
                     >
                       再試行
                     </button>
@@ -802,7 +854,7 @@ export const SettingsPage: React.FC = () => {
                     type="button"
                     onClick={() => openDiscardConfirm(item)}
                     aria-label="未送信データを削除"
-                    className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-danger-text)]"
+                    className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-danger-text)]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -814,14 +866,19 @@ export const SettingsPage: React.FC = () => {
       </section>
 
       {/* Data Backup & Restore */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-3">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            データのバックアップ・復元
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            未送信の記録や大会予定をファイルに保存し、内容を確認したうえで安全に復元できます。
-          </p>
+      <section className="aquvia-surface rounded-3xl p-5 space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Download className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              データのバックアップ・復元
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              未送信の記録や大会予定をファイルに保存し、内容を確認したうえで安全に復元できます。
+            </p>
+          </div>
         </div>
         {backupError && (
           <p role="alert" className="text-xs font-semibold text-[var(--status-danger-text)] break-words [overflow-wrap:anywhere]">
@@ -837,12 +894,12 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleExportBackup()}
-            className="aquvia-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-4 text-xs"
+            className="aquvia-btn-secondary inline-flex items-center gap-1.5 rounded-full px-4 text-xs"
           >
             <Download className="h-4 w-4" />
             <span>バックアップを保存</span>
           </button>
-          <label className="aquvia-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs">
+          <label className="aquvia-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs">
             <Upload className="h-4 w-4" />
             <span>バックアップから復元</span>
             <input
@@ -857,18 +914,23 @@ export const SettingsPage: React.FC = () => {
 
       {/* Duo Pairing Management */}
       {session && (
-        <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+        <section className="aquvia-surface rounded-3xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
-                コーチ・選手のペアリング
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                コーチ1人と選手1人を紐づけて大会カウントダウンを双方向に共有します。
-              </p>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                <Link2 className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  コーチ・選手のペアリング
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  コーチ1人と選手1人を紐づけて大会カウントダウンを双方向に共有します。
+                </p>
+              </div>
             </div>
             {activePair && (
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2.5 py-1 text-xs font-bold text-[var(--status-success-text)] shrink-0">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-1 text-xs font-bold text-[var(--status-success-text)] shrink-0">
                 <Link2 className="h-3.5 w-3.5" />
                 <span>ペアリング中</span>
               </span>
@@ -912,7 +974,7 @@ export const SettingsPage: React.FC = () => {
                     type="button"
                     disabled={!isOnline || isPairingBusy || isSyncing}
                     onClick={() => setConfirmDissolvePair(true)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] disabled:opacity-50"
                   >
                     <Unlink className="h-3.5 w-3.5" />
                     <span>ペアを解除</span>
@@ -921,7 +983,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {confirmDissolvePair && (
-                <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger-text)] space-y-2.5">
+                <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger-text)] space-y-2.5">
                   <p className="font-semibold">
                     ペアを解除すると双方から共有中の大会予定が見えなくなります（過去の大会データは保護されます）。よろしいですか？
                   </p>
@@ -930,7 +992,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={!isOnline || isPairingBusy}
                       onClick={() => void handleDissolvePair()}
-                      className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                      className="min-h-[44px] rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                     >
                       {isPairingBusy ? '解除中...' : '解除を確定'}
                     </button>
@@ -938,7 +1000,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={isPairingBusy}
                       onClick={() => setConfirmDissolvePair(false)}
-                      className="aquvia-btn-secondary rounded-xl px-4 text-xs"
+                      className="aquvia-btn-secondary rounded-full px-4 text-xs"
                     >
                       キャンセル
                     </button>
@@ -966,7 +1028,7 @@ export const SettingsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleCopyInviteCode(activeInvitation.code!)}
-                        className="aquvia-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs"
+                        className="aquvia-btn-secondary inline-flex items-center gap-1.5 rounded-full px-4 text-xs"
                       >
                         {copiedInviteCode ? (
                           <>
@@ -996,7 +1058,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={!isOnline || isPairingBusy}
                       onClick={() => void handleCreateInviteCode()}
-                      className="aquvia-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 text-xs disabled:opacity-50"
+                      className="aquvia-btn-primary inline-flex items-center gap-1.5 rounded-full px-4 text-xs disabled:opacity-50"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${isPairingBusy ? 'animate-spin' : ''}`} />
                       <span>コードを再発行</span>
@@ -1005,7 +1067,7 @@ export const SettingsPage: React.FC = () => {
                       type="button"
                       disabled={!isOnline || isPairingBusy}
                       onClick={() => void handleCancelInviteCode()}
-                      className="aquvia-btn-secondary rounded-xl px-4 text-xs disabled:opacity-50"
+                      className="aquvia-btn-secondary rounded-full px-4 text-xs disabled:opacity-50"
                     >
                       招待コードを無効化
                     </button>
@@ -1017,7 +1079,7 @@ export const SettingsPage: React.FC = () => {
                     type="button"
                     disabled={!isOnline || isPairingBusy}
                     onClick={() => void handleCreateInviteCode()}
-                    className="aquvia-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 text-xs disabled:opacity-50"
+                    className="aquvia-btn-primary inline-flex items-center gap-1.5 rounded-full px-5 text-xs disabled:opacity-50"
                   >
                     <Link2 className="h-4 w-4" />
                     <span>{isPairingBusy ? '発行中...' : '招待コードを発行'}</span>
@@ -1045,12 +1107,12 @@ export const SettingsPage: React.FC = () => {
                     if (pairingMessage) setPairingMessage(null);
                   }}
                   placeholder="例: ABCD2345"
-                  className="aquvia-input flex-1 min-w-0 rounded-xl px-3 font-mono-num text-sm tracking-widest uppercase"
+                  className="aquvia-input flex-1 min-w-0 rounded-2xl px-3.5 font-mono-num text-sm tracking-widest uppercase"
                 />
                 <button
                   type="submit"
                   disabled={!isOnline || isPairingBusy || inviteInput.trim().length < 6}
-                  className="aquvia-btn-primary inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-xs disabled:opacity-50 whitespace-nowrap"
+                  className="aquvia-btn-primary inline-flex items-center justify-center gap-1.5 rounded-full px-5 text-xs disabled:opacity-50 whitespace-nowrap"
                 >
                   <Link2 className="h-4 w-4" />
                   <span>{isPairingBusy ? '接続中...' : 'ペアリングする'}</span>
@@ -1062,22 +1124,27 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {/* Competition Countdown */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              大会カウントダウン
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              ホームと分析画面に表示する大会日程を登録・編集できます。
-            </p>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Trophy className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                大会カウントダウン
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                ホームと分析画面に表示する大会日程を登録・編集できます。
+              </p>
+            </div>
           </div>
           {activePair ? (
-            <span className="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)]">
+            <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent)]">
               ペア共有中（コーチ・選手双方が編集可能）
             </span>
           ) : (
-            <span className="aquvia-surface-elevated rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="aquvia-surface-elevated rounded-full px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
               この端末のみ（ペアリング後に自動共有）
             </span>
           )}
@@ -1104,7 +1171,7 @@ export const SettingsPage: React.FC = () => {
               value={compName}
               onChange={(e) => setCompName(e.target.value)}
               placeholder="例: 冬季チャンピオンシップ"
-              className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
             />
           </div>
           <div className="min-w-0">
@@ -1120,7 +1187,7 @@ export const SettingsPage: React.FC = () => {
               required
               value={compStartDate}
               onChange={(e) => handleStartDateChange(e.target.value)}
-              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
             />
           </div>
           <div className="min-w-0">
@@ -1137,7 +1204,7 @@ export const SettingsPage: React.FC = () => {
               min={compStartDate || undefined}
               value={compEndDate}
               onChange={(e) => setCompEndDate(e.target.value)}
-              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
             />
           </div>
           <div className="min-w-0">
@@ -1153,12 +1220,12 @@ export const SettingsPage: React.FC = () => {
               value={compNote}
               onChange={(e) => setCompNote(e.target.value)}
               placeholder="例: 100m Fr ベスト更新"
-              className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
             />
           </div>
           <button
             type="submit"
-            className="aquvia-btn-primary inline-flex items-center justify-center gap-1 rounded-xl px-4 text-xs"
+            className="aquvia-btn-primary inline-flex items-center justify-center gap-1 rounded-full px-5 text-xs"
           >
             <Plus className="h-4 w-4" />
             <span>追加</span>
@@ -1185,7 +1252,7 @@ export const SettingsPage: React.FC = () => {
                   <form
                     key={c.id}
                     onSubmit={handleSaveEditCompetition}
-                    className="aquvia-surface-elevated my-2 space-y-3 rounded-xl p-3"
+                    className="aquvia-surface-elevated my-2 space-y-3 rounded-2xl p-3.5"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                       <div className="min-w-0">
@@ -1201,7 +1268,7 @@ export const SettingsPage: React.FC = () => {
                           required
                           value={editCompName}
                           onChange={(e) => setEditCompName(e.target.value)}
-                          className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                          className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
                         />
                       </div>
                       <div className="min-w-0">
@@ -1217,7 +1284,7 @@ export const SettingsPage: React.FC = () => {
                           required
                           value={editCompStartDate}
                           onChange={(e) => handleEditStartDateChange(e.target.value)}
-                          className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+                          className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
                         />
                       </div>
                       <div className="min-w-0">
@@ -1234,7 +1301,7 @@ export const SettingsPage: React.FC = () => {
                           min={editCompStartDate || undefined}
                           value={editCompEndDate}
                           onChange={(e) => setEditCompEndDate(e.target.value)}
-                          className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-sm"
+                          className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-sm"
                         />
                       </div>
                       <div className="min-w-0">
@@ -1249,7 +1316,7 @@ export const SettingsPage: React.FC = () => {
                           type="text"
                           value={editCompNote}
                           onChange={(e) => setEditCompNote(e.target.value)}
-                          className="aquvia-input mt-1 w-full rounded-xl px-3 text-sm"
+                          className="aquvia-input mt-1 w-full rounded-2xl px-3 text-sm"
                         />
                       </div>
                     </div>
@@ -1257,13 +1324,13 @@ export const SettingsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setEditingCompId(null)}
-                        className="aquvia-btn-secondary rounded-xl px-4 text-xs"
+                        className="aquvia-btn-secondary rounded-full px-4 text-xs"
                       >
                         キャンセル
                       </button>
                       <button
                         type="submit"
-                        className="aquvia-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 text-xs"
+                        className="aquvia-btn-primary inline-flex items-center gap-1.5 rounded-full px-4 text-xs"
                       >
                         <Save className="h-3.5 w-3.5" />
                         <span>変更を保存</span>
@@ -1349,7 +1416,7 @@ export const SettingsPage: React.FC = () => {
           aria-labelledby="discard-queue-modal-title"
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
-          <div className="aquvia-surface w-full max-w-md rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
+          <div className="aquvia-surface w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3
                 id="discard-queue-modal-title"
@@ -1361,7 +1428,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 aria-label="閉じる"
                 onClick={() => setPendingDiscardItem(null)}
-                className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1371,7 +1438,7 @@ export const SettingsPage: React.FC = () => {
               <p className="font-semibold text-[var(--status-danger-text)]">
                 この操作は取り消せません。クラウド未送信の下書きデータも端末から完全に削除されます。
               </p>
-              <div className="aquvia-surface-elevated rounded-xl p-3">
+              <div className="aquvia-surface-elevated rounded-2xl p-3">
                 <div className="font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                   対象: {formatOutboxTableLabel(pendingDiscardItem.root.table_name)} ·{' '}
                   {formatOutboxOpLabel(pendingDiscardItem.root.operation)}
@@ -1398,7 +1465,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 disabled={discardingQueue}
                 onClick={() => setPendingDiscardItem(null)}
-                className="aquvia-btn-secondary rounded-xl px-4 text-xs disabled:opacity-50"
+                className="aquvia-btn-secondary rounded-full px-4 text-xs disabled:opacity-50"
               >
                 キャンセル
               </button>
@@ -1406,7 +1473,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 disabled={discardingQueue}
                 onClick={() => void handleConfirmDiscard()}
-                className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                className="min-h-[44px] rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
                 {discardingQueue
                   ? '削除中...'
@@ -1427,7 +1494,7 @@ export const SettingsPage: React.FC = () => {
           aria-labelledby="backup-preview-modal-title"
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
-          <div className="aquvia-surface max-h-[90vh] overflow-y-auto w-full max-w-lg rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
+          <div className="aquvia-surface max-h-[90vh] overflow-y-auto w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3
                 id="backup-preview-modal-title"
@@ -1439,7 +1506,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 aria-label="閉じる"
                 onClick={() => setPendingRestore(null)}
-                className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1453,7 +1520,7 @@ export const SettingsPage: React.FC = () => {
                 </strong>
               </p>
 
-              <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
+              <div className="overflow-x-auto rounded-2xl border border-[var(--border-subtle)]">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--bg-elevated)] text-[var(--text-muted)]">
                     <tr>
@@ -1488,13 +1555,13 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {pendingRestore.preview.protectedLocalOutboxCount > 0 && (
-                <p className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-2.5 text-[var(--text-primary)]">
+                <p className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-2.5 text-[var(--text-primary)]">
                   現在の端末に残っている未送信データ（{pendingRestore.preview.protectedLocalOutboxCount}件）は消さずに保護されます。
                 </p>
               )}
 
               {pendingRestore.preview.conflictingQueueIds.length > 0 && (
-                <p className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-2.5 font-semibold text-[var(--status-danger-text)]">
+                <p className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-2.5 font-semibold text-[var(--status-danger-text)]">
                   注意: 現在の端末の未送信データと内容が異なる項目が{' '}
                   {pendingRestore.preview.conflictingQueueIds.length} 件あるため、データ保護のため復元を実行すると中止されます。
                 </p>
@@ -1506,7 +1573,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 disabled={restoringBackup}
                 onClick={() => setPendingRestore(null)}
-                className="aquvia-btn-secondary rounded-xl px-4 text-xs disabled:opacity-50"
+                className="aquvia-btn-secondary rounded-full px-4 text-xs disabled:opacity-50"
               >
                 キャンセル
               </button>
@@ -1514,7 +1581,7 @@ export const SettingsPage: React.FC = () => {
                 type="button"
                 disabled={restoringBackup}
                 onClick={() => void handleConfirmRestoreBackup()}
-                className="aquvia-btn-primary rounded-xl px-4 text-xs disabled:opacity-50"
+                className="aquvia-btn-primary rounded-full px-5 text-xs disabled:opacity-50"
               >
                 {restoringBackup ? '復元中...' : '復元を実行'}
               </button>

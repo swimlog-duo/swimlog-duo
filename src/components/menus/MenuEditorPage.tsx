@@ -84,7 +84,7 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
       >
         {label}
       </label>
-      <div className="aquvia-input mt-1 flex min-h-[44px] items-center rounded-xl focus-within:border-[var(--accent)]">
+      <div className="aquvia-input mt-1 flex min-h-[44px] items-center rounded-2xl focus-within:border-[var(--accent)]">
         <input
           id={id}
           type="number"
@@ -138,7 +138,7 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
           aria-expanded={isOpen}
           aria-controls={listboxId}
           onClick={() => setIsOpen((prev) => !prev)}
-          className="tap-target flex shrink-0 items-center justify-center rounded-r-xl border-l border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
+          className="tap-target flex shrink-0 items-center justify-center rounded-r-2xl border-l border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
         >
           <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -149,7 +149,7 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
           id={listboxId}
           role="listbox"
           aria-label={`${label}の候補`}
-          className="aquvia-surface absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl p-1 shadow-xl"
+          className="aquvia-surface absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-2xl p-1 shadow-xl"
         >
           {presets.map((p) => {
             const selected = p === value;
@@ -165,7 +165,7 @@ const PresetOrNumericField: React.FC<PresetOrNumericFieldProps> = ({
                   onChange(p);
                   setIsOpen(false);
                 }}
-                className={`flex w-full min-h-[44px] items-center justify-between rounded-lg px-3 text-left font-mono-num text-sm transition ${
+                className={`flex w-full min-h-[44px] items-center justify-between rounded-xl px-3 text-left font-mono-num text-sm transition ${
                   selected
                     ? 'bg-[var(--accent-soft)] font-bold text-[var(--accent)]'
                     : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
@@ -351,7 +351,7 @@ export const MenuEditorPage: React.FC = () => {
 
   if (!isCoach) {
     return (
-      <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-6 text-sm text-[var(--status-danger-text)]">
+      <div className="rounded-3xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-6 text-sm text-[var(--status-danger-text)]">
         メニューの作成・編集はコーチアカウントのみ操作できます。
       </div>
     );
@@ -479,19 +479,19 @@ export const MenuEditorPage: React.FC = () => {
       </div>
 
       {draftRestored && (
-        <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)]">
+        <div className="rounded-3xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-xs font-medium text-[var(--text-primary)]">
           入力途中の下書きを復元しました。
         </div>
       )}
 
       {submitError && (
-        <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
+        <div className="rounded-3xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
           {submitError}
         </div>
       )}
 
       {/* Title & Live Metrics Summary */}
-      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
+      <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-4">
         <div>
           <label
             htmlFor="menu-title"
@@ -510,7 +510,7 @@ export const MenuEditorPage: React.FC = () => {
               setTitle(e.target.value);
             }}
             placeholder="例: 2026-11-23 朝練 スピード持久"
-            className="aquvia-input mt-1.5 w-full rounded-xl px-3.5 py-2 text-base sm:text-sm"
+            className="aquvia-input mt-1.5 w-full rounded-2xl px-3.5 py-2 text-base sm:text-sm"
           />
         </div>
 
@@ -536,7 +536,7 @@ export const MenuEditorPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="aquvia-surface-elevated rounded-xl px-3.5 py-2.5">
+        <div className="aquvia-surface-elevated rounded-2xl px-3.5 py-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               サークル基準の予定時間
@@ -565,7 +565,7 @@ export const MenuEditorPage: React.FC = () => {
           return (
             <div
               key={row.id}
-              className="aquvia-surface rounded-2xl p-4 space-y-3"
+              className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
@@ -594,7 +594,7 @@ export const MenuEditorPage: React.FC = () => {
                     onClick={() => moveRow(index, -1)}
                     disabled={index === 0}
                     aria-label="上へ移動"
-                    className="tap-target flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30"
+                    className="tap-target flex items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -603,7 +603,7 @@ export const MenuEditorPage: React.FC = () => {
                     onClick={() => moveRow(index, 1)}
                     disabled={index === rows.length - 1}
                     aria-label="下へ移動"
-                    className="tap-target flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30"
+                    className="tap-target flex items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
@@ -612,7 +612,7 @@ export const MenuEditorPage: React.FC = () => {
                     onClick={() => requestRemoveRow(row.id)}
                     disabled={rows.length <= 1}
                     aria-label="行を削除"
-                    className="tap-target flex items-center justify-center rounded-xl text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] disabled:opacity-30"
+                    className="tap-target flex items-center justify-center rounded-full text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] disabled:opacity-30"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -633,7 +633,7 @@ export const MenuEditorPage: React.FC = () => {
                         id={`${idBase}-block`}
                         value={row.block_type}
                         onChange={(e) => updateRow(index, { block_type: e.target.value })}
-                        className="aquvia-input mt-1 w-full rounded-xl px-2 text-base sm:text-sm"
+                        className="aquvia-input mt-1 w-full rounded-2xl px-2 text-base sm:text-sm"
                       >
                         {BLOCK_TYPES.map((t) => (
                           <option key={t} value={t}>
@@ -654,7 +654,7 @@ export const MenuEditorPage: React.FC = () => {
                         id={`${idBase}-stroke`}
                         value={row.stroke}
                         onChange={(e) => updateRow(index, { stroke: e.target.value })}
-                        className="aquvia-input mt-1 w-full rounded-xl px-2 text-base sm:text-sm"
+                        className="aquvia-input mt-1 w-full rounded-2xl px-2 text-base sm:text-sm"
                       >
                         {STROKE_TYPES.map((s) => (
                           <option key={s} value={s}>
@@ -675,7 +675,7 @@ export const MenuEditorPage: React.FC = () => {
                         id={`${idBase}-intensity`}
                         value={row.intensity}
                         onChange={(e) => updateRow(index, { intensity: e.target.value })}
-                        className="aquvia-input mt-1 w-full rounded-xl px-2 text-base sm:text-sm"
+                        className="aquvia-input mt-1 w-full rounded-2xl px-2 text-base sm:text-sm"
                       >
                         {INTENSITY_LEVELS.map((lvl) => (
                           <option key={lvl} value={lvl}>
@@ -742,7 +742,7 @@ export const MenuEditorPage: React.FC = () => {
                           }
                         }}
                         placeholder="1:30"
-                        className="aquvia-input mt-1 w-full rounded-xl px-2.5 font-mono-num text-base sm:text-sm"
+                        className="aquvia-input mt-1 w-full rounded-2xl px-2.5 font-mono-num text-base sm:text-sm"
                       />
                     </div>
 
@@ -771,7 +771,7 @@ export const MenuEditorPage: React.FC = () => {
                           }
                         }}
                         placeholder="例: 160 / 22〜25 / MAX"
-                        className="aquvia-input mt-1 w-full rounded-xl px-2.5 font-mono-num text-base sm:text-sm"
+                        className="aquvia-input mt-1 w-full rounded-2xl px-2.5 font-mono-num text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -794,7 +794,7 @@ export const MenuEditorPage: React.FC = () => {
                     placeholder={
                       row.is_group_header ? '例: Main Set' : '例: 後半ビルドアップ'
                     }
-                    className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 text-base sm:text-sm"
                   />
                 </div>
                 <div className="min-w-0">
@@ -810,7 +810,7 @@ export const MenuEditorPage: React.FC = () => {
                     value={row.free_text}
                     onChange={(e) => updateRow(index, { free_text: e.target.value })}
                     placeholder="補足メモ（任意）"
-                    className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -822,7 +822,7 @@ export const MenuEditorPage: React.FC = () => {
           type="button"
           onClick={addRow}
           disabled={rows.length >= MAX_MENU_ROWS}
-          className="aquvia-btn-secondary flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl border-dashed text-sm disabled:opacity-40"
+          className="aquvia-btn-secondary flex w-full min-h-[48px] items-center justify-center gap-2 rounded-full border-dashed text-sm disabled:opacity-40"
         >
           <Plus className="h-4 w-4" />
           <span>メニュー行を追加</span>
@@ -830,7 +830,7 @@ export const MenuEditorPage: React.FC = () => {
       </section>
 
       {/* Bottom Save Bar */}
-      <section className="aquvia-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl p-4 sm:p-5">
+      <section className="aquvia-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl p-4 sm:p-5">
         <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--text-primary)] min-h-[44px] cursor-pointer">
           <input
             type="checkbox"
@@ -845,14 +845,14 @@ export const MenuEditorPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="aquvia-btn-secondary min-h-[48px] rounded-xl px-4 text-sm whitespace-nowrap"
+            className="aquvia-btn-secondary min-h-[48px] rounded-full px-5 text-sm whitespace-nowrap"
           >
             キャンセル
           </button>
           <button
             type="submit"
             disabled={submitting || !validation.valid}
-            className="aquvia-btn-primary inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 text-sm disabled:opacity-50 whitespace-nowrap"
+            className="aquvia-btn-pill inline-flex min-h-[48px] items-center justify-center gap-2 px-6 text-sm disabled:opacity-50 whitespace-nowrap"
           >
             <Save className="h-4 w-4" />
             <span>{submitting ? '保存中...' : isRevisionMode ? '変更を保存' : 'メニューを保存'}</span>
@@ -867,7 +867,7 @@ export const MenuEditorPage: React.FC = () => {
           aria-labelledby="delete-menu-row-title"
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
-          <div className="aquvia-surface w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="aquvia-surface w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="delete-menu-row-title"
@@ -879,12 +879,12 @@ export const MenuEditorPage: React.FC = () => {
                 type="button"
                 aria-label="閉じる"
                 onClick={() => setPendingDeleteRowId(null)}
-                className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
+                className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="aquvia-surface-elevated rounded-xl p-3 text-xs text-[var(--text-secondary)] space-y-1">
+            <div className="aquvia-surface-elevated rounded-2xl p-3 text-xs text-[var(--text-secondary)] space-y-1">
               <div className="font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                 #{pendingDeleteIndex + 1}{' '}
                 {pendingDeleteRow.is_group_header
@@ -899,14 +899,14 @@ export const MenuEditorPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPendingDeleteRowId(null)}
-                className="aquvia-btn-secondary min-h-[44px] rounded-xl px-4 text-xs"
+                className="aquvia-btn-secondary min-h-[44px] rounded-full px-4 text-xs"
               >
                 キャンセル
               </button>
               <button
                 type="button"
                 onClick={confirmRemoveRow}
-                className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+                className="min-h-[44px] rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
               >
                 削除する
               </button>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeTodayPracticeProgress,
   formatCompetitionGoalNote,
   getLatestAthleteComment,
 } from '../utils/homeInsights';
@@ -422,5 +423,143 @@ describe('homeInsights helpers', () => {
       body: '11/26に追記した感想',
       recordedAt: rev2CommentTime,
     });
+  });
+});
+
+describe('computeTodayPracticeProgress', () => {
+  it('returns honest zero state when today has no logged entries', () => {
+    const progress = computeTodayPracticeProgress(
+      {
+        practice_days: [makeDay({ practice_date: '2026-11-19' })],
+        practice_entries: [makeEntry({ day_id: 'day-1' })],
+        set_results: [],
+        menu_versions: [makeVersion({})],
+      },
+      '2026-11-20'
+    );
+
+    expect(progress).toEqual({
+      date: '2026-11-20',
+      hasLoggedToday: false,
+      todayEntryCount: 0,
+      plannedDistanceM: 0,
+      actualDistanceM: 0,
+      remainingDistanceM: 0,
+      completionPercent: 0,
+      hasStructuredActuals: false,
+    });
+  });
+
+  it('computes non-contradictory remaining distance and completion percentage from partial structured set results', () => {
+    const progress = computeTodayPracticeProgress(
+      {
+        menu_versions: [
+          makeVersion({
+            id: 'ver-1',
+            content: {
+              rows: [
+                {
+                  id: 'row-1',
+                  block_type: 'SWIM',
+                  stroke: 'Fr',
+                  intensity: 'EN1',
+                  distance_m: 100,
+                  reps: 5,
+                  sets: 2, // planned 1000m
+                  circle: '1:30',
+                  hr: null,
+                  instruction: '',
+                  free_text: '',
+                },
+              ],
+            },
+          }),
+        ],
+        practice_days: [makeDay({ id: 'day-today', practice_date: '2026-11-20' })],
+        practice_entries: [
+          makeEntry({ id: 'entry-today', day_id: 'day-today', menu_version_id: 'ver-1' }),
+        ],
+        set_results: [
+          makeSetResult({
+            id: 'sr-today',
+            entry_id: 'entry-today',
+            row_id: 'row-1',
+            splits: [
+              // 800m actual out of 1000m planned -> 80% / 200m remaining
+              { set: 1, rep: 1, time_ms: 65000, actual_dist_m: 100 },
+              { set: 1, rep: 2, time_ms: 65000, actual_dist_m: 100 },
+              { set: 1, rep: 3, time_ms: 65000, actual_dist_m: 100 },
+              { set: 1, rep: 4, time_ms: 65000, actual_dist_m: 100 },
+              { set: 2, rep: 1, time_ms: 66000, actual_dist_m: 100 },
+              { set: 2, rep: 2, time_ms: 66000, actual_dist_m: 100 },
+              { set: 2, rep: 3, time_ms: 66000, actual_dist_m: 100 },
+              { set: 2, rep: 4, time_ms: 66000, actual_dist_m: 100 },
+            ],
+          }),
+        ],
+      },
+      '2026-11-20'
+    );
+
+    expect(progress).toEqual({
+      date: '2026-11-20',
+      hasLoggedToday: true,
+      todayEntryCount: 1,
+      plannedDistanceM: 1000,
+      actualDistanceM: 800,
+      remainingDistanceM: 200,
+      completionPercent: 80,
+      hasStructuredActuals: true,
+    });
+  });
+
+  it('caps completionPercent at 100 and clamps remainingDistanceM at 0 when actual distance exceeds planned', () => {
+    const progress = computeTodayPracticeProgress(
+      {
+        menu_versions: [
+          makeVersion({
+            id: 'ver-1',
+            content: {
+              rows: [
+                {
+                  id: 'row-1',
+                  block_type: 'SWIM',
+                  stroke: 'Fr',
+                  intensity: 'A1',
+                  distance_m: 100,
+                  reps: 2,
+                  sets: 1, // planned 200m
+                  circle: '',
+                  hr: null,
+                  instruction: '',
+                  free_text: '',
+                },
+              ],
+            },
+          }),
+        ],
+        practice_days: [makeDay({ id: 'day-today', practice_date: '2026-11-20' })],
+        practice_entries: [
+          makeEntry({ id: 'entry-today', day_id: 'day-today', menu_version_id: 'ver-1' }),
+        ],
+        set_results: [
+          makeSetResult({
+            id: 'sr-today',
+            entry_id: 'entry-today',
+            row_id: 'row-1',
+            splits: [
+              { set: 1, rep: 1, time_ms: null, actual_dist_m: 150 },
+              { set: 1, rep: 2, time_ms: null, actual_dist_m: 150 },
+            ],
+          }),
+        ],
+      },
+      '2026-11-20'
+    );
+
+    expect(progress.actualDistanceM).toBe(300);
+    expect(progress.plannedDistanceM).toBe(200);
+    expect(progress.remainingDistanceM).toBe(0);
+    expect(progress.completionPercent).toBe(100);
   });
 });

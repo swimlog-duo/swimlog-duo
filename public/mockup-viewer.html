@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AQUVIA PREMIUM — 全8画面 完成イメージ確認ビューア</title>
+  <style>
+    :root {
+      --bg: #060709;
+      --card-bg: #0f131a;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      padding: 24px 16px 80px;
+      line-height: 1.5;
+    }
+    .header {
+      max-width: 1200px;
+      margin: 0 auto 32px;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+    p.lead { color: var(--text-muted); font-size: 14px; max-width: 600px; margin: 0 auto 20px; }
+    .nav-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .nav-btn {
+      padding: 8px 16px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover, .nav-btn.active {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .master-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 48px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+    }
+    .master-card h2 {
+      font-size: 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .master-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      display: block;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+    }
+    .screen-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-col: column;
+      transition: transform 0.2s;
+    }
+    .screen-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+    }
+    .screen-card .img-wrap {
+      background: #000;
+      padding: 12px;
+      text-align: center;
+    }
+    .screen-card img {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      border-radius: 16px;
+      display: block;
+      margin: 0 auto;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    }
+    .screen-info {
+      padding: 16px 20px;
+    }
+    .screen-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .screen-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 4px 0 6px;
+    }
+    .screen-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .fix-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #064e3b;
+      color: #34d399;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="badge">AQUVIA PREMIUM DESIGN</div>
+    <h1>全8画面 完成イメージ確認ビューア</h1>
+    <p class="lead">ご指摘いただいた数値の整合性（現在750m／目標1,000m／残り250m／75%ゲージ）および分析画面の期間切り替え（週／月／年）を反映した最新モックアップです。</p>
+    <div class="nav-tabs">
+      <a href="#master" class="nav-btn">全8画面 総合ボード</a>
+      <a href="#s1" class="nav-btn">1. ログイン</a>
+      <a href="#s2" class="nav-btn">2. アカウント選択</a>
+      <a href="#s3" class="nav-btn">3. ホーム</a>
+      <a href="#s4" class="nav-btn">4. メニュー</a>
+      <a href="#s5" class="nav-btn">5. 記録</a>
+      <a href="#s6" class="nav-btn">6. 分析</a>
+      <a href="#s7" class="nav-btn">7. 設定</a>
+      <a href="#s8" class="nav-btn">8. ライトモード</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- 8画面 総合ボード -->
+    <div class="master-card" id="master">
+      <h2>
+        <span>全8画面 総合モックアップボード（修正反映版）</span>
+        <span style="font-size: 13px; font-weight: normal; color: var(--text-muted);">ファイル名: <code>00_all_eight_screens.jpg</code></span>
+      </h2>
+      <a href="/mockups/00_all_eight_screens.jpg" target="_blank">
+        <img src="/mockups/00_all_eight_screens.jpg" alt="AQUVIA 8画面 総合モックアップボード">
+      </a>
+    </div>
+
+    <!-- 各画面スタンドアローン一覧 -->
+    <div class="grid">
+      <!-- 1. ログイン -->
+      <div class="screen-card" id="s1">
+        <div class="img-wrap">
+          <a href="/mockups/01_login_screen.jpg" target="_blank">
+            <img src="/mockups/01_login_screen.jpg" alt="1. ログイン画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 01</div>
+          <div class="screen-title">ログイン画面（スプラッシュ）</div>
+          <div class="screen-desc">漆黒（OBSIDIAN）× 流線水流（DEEP FLOW）。正式採用ロゴを中心配置、白ベタピルボタン「ログイン」、枠線ピル「アカウントを作成」、下線リンク「ゲストで始める」。</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>01_login_screen.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 2. アカウント選択 -->
+      <div class="screen-card" id="s2">
+        <div class="img-wrap">
+          <a href="/mockups/02_account_selection.jpg" target="_blank">
+            <img src="/mockups/02_account_selection.jpg" alt="2. アカウント選択画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 02</div>
+          <div class="screen-title">アカウント選択画面</div>
+          <div class="screen-desc">上部にコンパクトロゴ。「コーチ」（ブルーアバター）と「選手」（ダークアバター）の2大カード、区切り「または」、ピルボタン「メールアドレスでログイン」。</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>02_account_selection.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 3. ホーム -->
+      <div class="screen-card" id="s3">
+        <div class="img-wrap">
+          <a href="/mockups/03_home_screen.jpg" target="_blank">
+            <img src="/mockups/03_home_screen.jpg" alt="3. ホーム画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 03</div>
+          <div class="screen-title">ホーム画面</div>
+          <div class="screen-desc">競技用プール実写バナー。今日の練習カード、最近の記録カード、5タブボトムナビゲーション。</div>
+          <div class="fix-badge">✓ 数値整合性修正済み: 目標1,000m / 現在750m / 残り250m (75%ゲージ)</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>03_home_screen.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 4. 練習メニュー -->
+      <div class="screen-card" id="s4">
+        <div class="img-wrap">
+          <a href="/mockups/04_menus_list.jpg" target="_blank">
+            <img src="/mockups/04_menus_list.jpg" alt="4. 練習メニュー一覧">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 04</div>
+          <div class="screen-title">練習メニュー一覧</div>
+          <div class="screen-desc">ピル型検索バー「メニューを検索...」、ピルセグメント（すべて/共有/マイメニュー）、左黒四角の波シンボルバッジ付きメニューカード。</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>04_menus_list.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 5. 練習記録 -->
+      <div class="screen-card" id="s5">
+        <div class="img-wrap">
+          <a href="/mockups/05_practice_log.jpg" target="_blank">
+            <img src="/mockups/05_practice_log.jpg" alt="5. 練習記録画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 05</div>
+          <div class="screen-title">練習記録画面</div>
+          <div class="screen-desc">日付カード、メニュー選択行、距離（1,000 m）とタイム（15:42.37）の2列カード、5つ星評価（ゴールド星 ★★★★☆）、コメント欄、白ベタ保存ボタン。</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>05_practice_log.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 6. 分析 -->
+      <div class="screen-card" id="s6">
+        <div class="img-wrap">
+          <a href="/mockups/06_analytics.jpg" target="_blank">
+            <img src="/mockups/06_analytics.jpg" alt="6. 分析画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 06</div>
+          <div class="screen-title">分析画面</div>
+          <div class="screen-desc">総合指標45.2km +12%、シアン〜ディープブルーの10本棒グラフ、種目別ベスト3列（自由形/背泳ぎ/平泳ぎ）。</div>
+          <div class="fix-badge">✓ 期間切り替え修正済み: 「週 / 月 / 年」</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>06_analytics.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 7. 設定 -->
+      <div class="screen-card" id="s7">
+        <div class="img-wrap">
+          <a href="/mockups/07_settings.jpg" target="_blank">
+            <img src="/mockups/07_settings.jpg" alt="7. 設定画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 07</div>
+          <div class="screen-title">設定画面</div>
+          <div class="screen-desc">円形アバター「山田 太郎 / 選手」プロフィールカード。7つの設定項目グループ化リスト（アカウント、表示、同期、大会、ペアリング、ヘルプ、アプリ情報）。</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>07_settings.jpg</code></div>
+        </div>
+      </div>
+
+      <!-- 8. ライトモード -->
+      <div class="screen-card" id="s8">
+        <div class="img-wrap" style="background: #e2e8f0;">
+          <a href="/mockups/08_light_mode.jpg" target="_blank">
+            <img src="/mockups/08_light_mode.jpg" alt="8. ライトモード画面">
+          </a>
+        </div>
+        <div class="screen-info">
+          <div class="screen-num">Screen 08</div>
+          <div class="screen-title">ライトモード画面（PURE）</div>
+          <div class="screen-desc">純白（#ffffff）背景、透明な水流リフレクション、ダークチャコールの公式ロゴ、黒ベタピルボタン「ログイン」、白地「アカウントを作成」。</div>
+          <div style="font-size: 11px; color: var(--accent); margin-top: 8px;">ファイル: <code>08_light_mode.jpg</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

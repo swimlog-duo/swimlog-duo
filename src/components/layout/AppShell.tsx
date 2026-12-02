@@ -46,9 +46,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap shrink-0 text-left group rounded-xl pr-1"
+              className="inline-flex min-h-[44px] items-center gap-2.5 whitespace-nowrap shrink-0 text-left group rounded-xl pr-1"
             >
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-brand-stage)] p-0.5 ring-1 ring-[var(--border-strong)]">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-brand-stage)] p-0.5 ring-1 ring-white/15">
                 <img
                   src={`${import.meta.env.BASE_URL}aquvia-symbol.png`}
                   alt=""
@@ -56,11 +56,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   className="h-full w-full object-contain select-none"
                 />
               </span>
-              <span className="text-base sm:text-lg font-bold tracking-[0.06em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+              <span className="text-base sm:text-lg font-extrabold tracking-[0.08em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
                 AQUVIA
-              </span>
-              <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide leading-none text-[var(--accent)] whitespace-nowrap uppercase">
-                β
               </span>
             </button>
 
@@ -74,7 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex min-h-[44px] items-center px-3.5 rounded-xl whitespace-nowrap shrink-0 transition-all border ${
+                    `inline-flex min-h-[44px] items-center px-3.5 rounded-full whitespace-nowrap shrink-0 transition-all border ${
                       isActive
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent-border)] font-bold'
                         : 'border-transparent hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
@@ -93,7 +90,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 type="button"
                 onClick={() => void switchSlot(otherSlot)}
                 title={`${session.displayName || '表示名未設定'} (${roleLabel}) でログイン中 — タップで${otherLabel}`}
-                className="inline-flex min-h-[44px] items-center gap-1.5 sm:gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 sm:px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 sm:gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0"
               >
                 <UserCheck className="h-4 w-4 text-[var(--accent)] shrink-0" />
                 <span className="max-w-[76px] sm:max-w-[140px] truncate">
@@ -111,7 +108,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               onClick={() => void syncNow()}
               disabled={isSyncing || !isOnline}
               aria-label="同期を実行"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 sm:px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)] disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 sm:px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)] disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               {!isOnline ? (
                 <WifiOff className="h-4 w-4 text-[var(--status-warning-text)]" />
@@ -145,7 +142,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {children}
       </main>
 
-      {/* Mobile Fixed Bottom Tab Bar */}
+      {/* Mobile Fixed Bottom Tab Bar (Mockups 3-7) */}
       <nav
         aria-label="モバイルナビゲーション"
         className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-subtle)] aquvia-glass pb-safe shadow-[var(--shadow-elevated)]"
@@ -171,7 +168,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[var(--accent)]"
+                        className="absolute top-0 h-[2.5px] w-7 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
                       />
                     )}
                     <Icon className="h-5 w-5" />

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckSquare, Plus, RotateCcw, Save, Square } from 'lucide-react';
+import { ArrowLeft, Calendar, CheckSquare, Plus, RotateCcw, Save, Square, Star } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { deleteDraft, loadDraft, saveDraft } from '../../lib/offlineDb';
@@ -632,6 +632,24 @@ export const PracticeLogEditorPage: React.FC = () => {
     [activeVersion]
   );
 
+  const liveProgressSummary = useMemo(() => {
+    let activeCount = 0;
+    let conductedDist = 0;
+    for (const row of executableRows) {
+      const input = rowInputs[row.id];
+      const existingSr = isEditMode ? existingSetByRowId.get(row.id) : undefined;
+      const active = Boolean(existingSr) || isRowInputActive(input, row);
+      if (active) {
+        activeCount += 1;
+        conductedDist += computeSetConductedMetrics(input, row).actualDistanceM;
+      }
+    }
+    return {
+      hasActiveRows: activeCount > 0,
+      displayedDistanceM: activeCount > 0 ? conductedDist : metrics.totalDistanceM,
+    };
+  }, [executableRows, rowInputs, isEditMode, existingSetByRowId, metrics.totalDistanceM]);
+
   if (!isAthlete) {
     const backTo = routeDayId
       ? `/logs/day/${routeDayId}`
@@ -1109,7 +1127,7 @@ export const PracticeLogEditorPage: React.FC = () => {
         {isEditMode && targetDay && (
           <Link
             to={`/logs/day/${targetDay.id}`}
-            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>詳細へ戻る</span>
@@ -1129,8 +1147,8 @@ export const PracticeLogEditorPage: React.FC = () => {
         </div>
       )}
 
-      {/* Single Date Input, Day Note, & Menu Version */}
-      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
+      {/* Single Date Input, Day Note, Menu Version & Live 2-Col Summary (Mockup 5) */}
+      <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
             <label
@@ -1139,17 +1157,20 @@ export const PracticeLogEditorPage: React.FC = () => {
             >
               練習日（必須）
             </label>
-            <input
-              id="log-practice-date"
-              type="date"
-              required
-              value={practiceDate}
-              onChange={(e) => {
-                isDirtyRef.current = true;
-                setPracticeDate(e.target.value);
-              }}
-              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
-            />
+            <div className="relative mt-1">
+              <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                id="log-practice-date"
+                type="date"
+                required
+                value={practiceDate}
+                onChange={(e) => {
+                  isDirtyRef.current = true;
+                  setPracticeDate(e.target.value);
+                }}
+                className="aquvia-input w-full rounded-2xl pl-10 pr-3 font-mono-num text-base sm:text-sm"
+              />
+            </div>
             {!isEditMode &&
               activeDays.some((d) => d.practice_date === practiceDate) && (
                 <p className="mt-1 text-[11px] text-[var(--accent)]">
@@ -1175,7 +1196,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                 setDayNote(e.target.value);
               }}
               placeholder="例: 朝練 25mプール 体調良好"
-              className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3.5 text-base sm:text-sm"
             />
           </div>
         </div>
@@ -1185,10 +1206,10 @@ export const PracticeLogEditorPage: React.FC = () => {
             htmlFor="log-menu-version-select"
             className="block text-xs font-semibold text-[var(--text-secondary)]"
           >
-            使った練習メニュー{isEditMode ? '' : '（必須）'}
+            メニュー選択{isEditMode ? '' : '（必須）'}
           </label>
           {isEditMode ? (
-            <div className="aquvia-surface-elevated mt-1 flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+            <div className="aquvia-surface-elevated mt-1 flex min-h-[44px] items-center rounded-2xl px-3.5 text-sm font-semibold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
               {activeVersion?.title ?? '実施メニュー'} (v{activeVersion?.version_no ?? '?'})
             </div>
           ) : (
@@ -1200,7 +1221,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                 setSelectedVersionId(e.target.value);
               }}
               required
-              className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3.5 text-base sm:text-sm"
             >
               {sharedVersions.length === 0 ? (
                 <option value="">共有中のメニューがありません</option>
@@ -1213,12 +1234,35 @@ export const PracticeLogEditorPage: React.FC = () => {
               )}
             </select>
           )}
-          {activeVersion && (
-            <p className="mt-1 font-mono-num text-xs text-[var(--text-muted)]">
-              予定総距離 {formatDistanceM(metrics.totalDistanceM)} · {executableRows.length}項目
-            </p>
-          )}
         </div>
+
+        {activeVersion && (
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="aquvia-surface-elevated rounded-2xl px-3.5 py-3 min-w-0">
+              <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                {liveProgressSummary.hasActiveRows ? '入力済み距離' : '予定距離'}
+              </div>
+              <div className="mt-1 font-mono-num text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
+                {formatDistanceM(liveProgressSummary.displayedDistanceM)}
+              </div>
+              <div className="mt-0.5 font-mono-num text-[11px] text-[var(--text-muted)]">
+                予定総距離 {formatDistanceM(metrics.totalDistanceM)} · {executableRows.length}項目
+              </div>
+            </div>
+
+            <div className="aquvia-surface-elevated rounded-2xl px-3.5 py-3 min-w-0">
+              <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                合計タイム
+              </div>
+              <div className="mt-1 font-mono-num text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
+                {totalTimeText.trim() || '--:--.--'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                全体振り返りから入力
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Set-by-Set Logging with Accordion Checkboxes */}
@@ -1238,7 +1282,7 @@ export const PracticeLogEditorPage: React.FC = () => {
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)]"
+                  className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)]"
                 >
                   {row.instruction || row.free_text || 'セクション'}
                 </div>
@@ -1257,7 +1301,7 @@ export const PracticeLogEditorPage: React.FC = () => {
             return (
               <div
                 key={row.id}
-                className="aquvia-surface rounded-2xl p-4 space-y-3"
+                className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3"
               >
                 {/* Accordion Header */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1348,7 +1392,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                 }))
                               }
                               placeholder="31.45"
-                              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
+                              className="aquvia-input mt-1 w-full rounded-2xl px-3.5 font-mono-num text-base sm:text-sm"
                             />
                             <p className="mt-1 text-[10px] text-[var(--text-muted)]">
                               ※ 未入力時は空のまま保存されます（自動計算は行いません）
@@ -1365,7 +1409,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                     explicitly_conducted: true,
                                   }))
                                 }
-                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90 whitespace-nowrap"
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90 whitespace-nowrap"
                               >
                                 <span>タイム未測定で実施済みにする</span>
                               </button>
@@ -1374,7 +1418,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleClearRowInput(row.id)}
-                                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs whitespace-nowrap"
+                                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 <span>この行の入力をクリア</span>
@@ -1396,7 +1440,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                             return (
                               <div
                                 key={s.setNumber}
-                                className={`rounded-xl border p-3.5 space-y-3 ${
+                                className={`rounded-2xl border p-3.5 space-y-3 ${
                                   s.conducted
                                     ? 'aquvia-surface-elevated'
                                     : 'border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/50'
@@ -1458,7 +1502,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                               actualDistM: e.target.value,
                                             }))
                                           }
-                                          className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
+                                          className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-base sm:text-sm"
                                         />
                                       </div>
 
@@ -1483,7 +1527,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                               e.target.value
                                             )
                                           }
-                                          className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
+                                          className="aquvia-input mt-1 w-full rounded-2xl px-3 font-mono-num text-base sm:text-sm"
                                         />
                                       </div>
                                     </div>
@@ -1516,7 +1560,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                                   });
                                                 }}
                                                 placeholder="未測定"
-                                                className="aquvia-input w-full rounded-xl px-2.5 font-mono-num text-base sm:text-sm"
+                                                className="aquvia-input w-full rounded-2xl px-2.5 font-mono-num text-base sm:text-sm"
                                               />
                                             </div>
                                           ))}
@@ -1546,7 +1590,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                               rating: e.target.value,
                                             }))
                                           }
-                                          className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
+                                          className="aquvia-input mt-1 w-full rounded-2xl px-3 text-base sm:text-sm"
                                         >
                                           <option value="">未選択</option>
                                           {[1, 2, 3, 4, 5].map((n) => (
@@ -1575,7 +1619,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                                             }))
                                           }
                                           placeholder={`Set ${s.setNumber} の感覚・メモ`}
-                                          className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
+                                          className="aquvia-input mt-1 w-full rounded-2xl px-3 text-base sm:text-sm"
                                         />
                                       </div>
                                     </div>
@@ -1589,7 +1633,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleAddSetToRow(row)}
-                              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs whitespace-nowrap"
+                              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
                             >
                               <Plus className="h-3.5 w-3.5" />
                               <span>セットを追加</span>
@@ -1612,12 +1656,12 @@ export const PracticeLogEditorPage: React.FC = () => {
         </section>
       )}
 
-      {/* Overall Entry Summary */}
-      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
+      {/* Overall Entry Summary + Interactive 5-Star Visual Rating (Mockup 5) */}
+      <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-4">
         <h2 className="text-sm font-bold text-[var(--text-primary)]">
           メニュー全体の振り返り
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
             <label
               htmlFor="log-total-time"
@@ -1634,7 +1678,7 @@ export const PracticeLogEditorPage: React.FC = () => {
                 setTotalTimeText(e.target.value);
               }}
               placeholder="45:00"
-              className="aquvia-input mt-1 w-full rounded-xl px-3 font-mono-num text-base sm:text-sm"
+              className="aquvia-input mt-1 w-full rounded-2xl px-3.5 font-mono-num text-base sm:text-sm"
             />
           </div>
 
@@ -1645,22 +1689,56 @@ export const PracticeLogEditorPage: React.FC = () => {
             >
               全体評価 (1〜5)
             </label>
-            <select
-              id="log-entry-rating"
-              value={entryRating}
-              onChange={(e) => {
-                isDirtyRef.current = true;
-                setEntryRating(e.target.value);
-              }}
-              className="aquvia-input mt-1 w-full rounded-xl px-3 text-base sm:text-sm"
-            >
-              <option value="">未選択</option>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <div
+                className="flex items-center gap-0.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5"
+                role="group"
+                aria-label="評価スター選択"
+              >
+                {[1, 2, 3, 4, 5].map((starValue) => {
+                  const selected = Number(entryRating || 0) >= starValue;
+                  return (
+                    <button
+                      key={starValue}
+                      type="button"
+                      onClick={() => {
+                        isDirtyRef.current = true;
+                        setEntryRating((prev) =>
+                          Number(prev) === starValue ? '' : String(starValue)
+                        );
+                      }}
+                      aria-label={`評価 ${starValue}`}
+                      aria-pressed={selected}
+                      className="flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-[var(--bg-subtle)]"
+                    >
+                      <Star
+                        className={`h-5 w-5 ${
+                          selected
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-[var(--text-muted)]'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <select
+                id="log-entry-rating"
+                value={entryRating}
+                onChange={(e) => {
+                  isDirtyRef.current = true;
+                  setEntryRating(e.target.value);
+                }}
+                className="aquvia-input min-w-[92px] flex-1 rounded-2xl px-3 text-base sm:text-sm"
+              >
+                <option value="">未選択</option>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -1669,7 +1747,7 @@ export const PracticeLogEditorPage: React.FC = () => {
             htmlFor="log-entry-impression"
             className="block text-xs font-semibold text-[var(--text-secondary)]"
           >
-            感想・メモ
+            コメント・感想
           </label>
           <textarea
             id="log-entry-impression"
@@ -1680,14 +1758,14 @@ export const PracticeLogEditorPage: React.FC = () => {
               setEntryImpression(e.target.value);
             }}
             placeholder="泳ぎの感触、課題、良かった点など"
-            className="aquvia-input mt-1 w-full rounded-xl px-3 py-2 text-base sm:text-sm"
+            className="aquvia-input mt-1 w-full rounded-2xl px-3.5 py-2.5 text-base sm:text-sm"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting || !activeVersion}
-          className="aquvia-btn-primary flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 text-sm disabled:opacity-50"
+          className="aquvia-btn-pill flex w-full min-h-[48px] items-center justify-center gap-2 px-6 text-sm disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           <span>

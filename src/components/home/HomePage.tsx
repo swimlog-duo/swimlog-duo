@@ -28,9 +28,11 @@ import {
   formatTimeMs,
 } from '../../utils/swimCalculations';
 import {
+  computeTodayPracticeProgress,
   formatCompetitionGoalNote,
   getLatestAthleteComment,
 } from '../../utils/homeInsights';
+import { ProgressRing } from '../common/ProgressRing';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
 export const HomePage: React.FC = () => {
@@ -102,6 +104,11 @@ export const HomePage: React.FC = () => {
     return { weekDistance, weekSessions, recentDayCount: recentDayIds.size, todayDay };
   }, [activeDays, activeEntries, versionById, todayJst]);
 
+  const todayProgress = useMemo(
+    () => computeTodayPracticeProgress(dataset, todayJst),
+    [dataset, todayJst]
+  );
+
   const sharedMenus = useMemo(
     () => dataset.menus.filter((m) => m.is_shared && !m.is_archived),
     [dataset.menus]
@@ -139,47 +146,150 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* AQUVIA Hero Banner */}
-      <section className="aquvia-surface aquvia-flow-surface rounded-3xl p-5 sm:p-8">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:gap-6">
+      {/* AQUVIA Deep Flow Hero Banner (Mockup 3 Competition & Role Stage) */}
+      <section className="aquvia-hero-banner rounded-3xl p-5 sm:p-7">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
           <div className="min-w-0 space-y-2.5">
-            <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
               <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
               <span className="break-words [overflow-wrap:anywhere]">
                 {isCoach ? 'コーチダッシュボード' : '選手ダッシュボード'} ·{' '}
                 {session?.displayName || '表示名未設定'}
               </span>
             </div>
-            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
-              {isCoach ? 'チームの練習メニュー管理と進捗指導' : '日々のトレーニングと自己ベスト更新'}
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-xl leading-relaxed">
-              {isCoach
-                ? '作成したメニューの配信状態管理や、選手ごとのタイム・感想に対するコーチングフィードバックを素早く行えます。'
-                : weeklyStats.todayDay
-                ? `本日（${formatYmdWithWeekdayJst(todayJst)}）の練習記録が登録されています。引き続きタイムや感想を詳しく残しましょう。`
-                : '共有されたトレーニングメニューを確認し、日々の泳距離やラップタイム、コンディションを正確に記録しましょう。'}
-            </p>
+
+            {nextCompetition ? (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)] leading-snug break-words [overflow-wrap:anywhere]">
+                    {nextCompetition.name}
+                  </h1>
+                  {nextCompetition.syncState && nextCompetition.syncState !== 'synced' && (
+                    <SyncStatusBadge state={nextCompetition.syncState} compact />
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-mono-num text-[var(--text-secondary)]">
+                  <span>{nextCompetition.schedule.dateRangeLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  {nextCompetition.schedule.status === 'ongoing' ? (
+                    <span className="font-sans font-bold text-[var(--status-success-text)]">
+                      開催中
+                    </span>
+                  ) : (
+                    <span className="font-bold text-[var(--accent)]">
+                      次の大会まで あと{nextCompetition.schedule.daysUntilStart}日
+                    </span>
+                  )}
+                </div>
+                {nextCompetitionNote && (
+                  <p className="text-xs text-[var(--text-secondary)] max-w-xl leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                    {nextCompetitionNote}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
+                  {isCoach ? 'チームの練習メニュー管理と進捗指導' : '日々のトレーニングと自己ベスト更新'}
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-xl leading-relaxed">
+                  {isCoach
+                    ? '作成したメニューの配信状態管理や、選手ごとのタイム・感想に対するコーチングフィードバックを素早く行えます。'
+                    : weeklyStats.todayDay
+                    ? `本日（${formatYmdWithWeekdayJst(todayJst)}）の練習記録が登録されています。引き続きタイムや感想を詳しく残しましょう。`
+                    : '共有されたトレーニングメニューを確認し、日々の泳距離やラップタイム、コンディションを正確に記録しましょう。'}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-3 shrink-0">
             {isCoach ? (
               <Link
                 to="/menus/new"
-                className="aquvia-btn-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
+                className="aquvia-btn-pill inline-flex items-center justify-center gap-2 px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
               >
-                <Plus className="h-5 w-5" />
+                <Plus className="h-4 w-4" />
                 <span>新しいメニューを作成</span>
               </Link>
             ) : (
               <Link
                 to="/logs/new"
-                className="aquvia-btn-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
+                className="aquvia-btn-pill inline-flex items-center justify-center gap-2 px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
               >
-                <Plus className="h-5 w-5" />
+                <Plus className="h-4 w-4" />
                 <span>練習を記録する</span>
               </Link>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* Today's Practice Progress Card (Mockup 3 Ring Card — 100% Real Data) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+            今日の練習
+          </h2>
+          <span className="font-mono-num text-xs text-[var(--text-muted)]">
+            {formatYmdWithWeekdayJst(todayJst)}
+          </span>
+        </div>
+
+        <div className="aquvia-surface aquvia-flow-surface rounded-3xl p-5 sm:p-6">
+          <div className="relative z-10 flex items-center justify-between gap-5">
+            <div className="min-w-0 space-y-2">
+              {todayProgress.hasLoggedToday ? (
+                <>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                    {todayProgress.remainingDistanceM > 0
+                      ? '目標達成まであと'
+                      : '本日の目標を達成'}
+                  </p>
+                  <div className="font-mono-num text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)] leading-none">
+                    {todayProgress.remainingDistanceM > 0
+                      ? formatDistanceM(todayProgress.remainingDistanceM)
+                      : formatDistanceM(todayProgress.actualDistanceM)}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs font-mono-num text-[var(--text-secondary)]">
+                    <span>
+                      現在{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {todayProgress.actualDistanceM.toLocaleString()} m
+                      </strong>
+                    </span>
+                    <span className="text-[var(--border-strong)]" aria-hidden="true">
+                      |
+                    </span>
+                    <span>
+                      目標{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {todayProgress.plannedDistanceM.toLocaleString()} m
+                      </strong>
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                    本日の記録状況
+                  </p>
+                  <div className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                    本日の練習記録はまだありません
+                  </div>
+                  <p className="font-mono-num text-xs text-[var(--text-muted)]">
+                    現在 0 m · {todayProgress.todayEntryCount}メニュー実施
+                  </p>
+                </>
+              )}
+            </div>
+
+            <ProgressRing
+              percent={todayProgress.completionPercent}
+              size={96}
+              strokeWidth={9}
+              label={`今日の練習達成率 ${todayProgress.completionPercent}%`}
+            />
           </div>
         </div>
       </section>

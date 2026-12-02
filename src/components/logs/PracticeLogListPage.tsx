@@ -67,7 +67,7 @@ export const PracticeLogListPage: React.FC = () => {
         {isAthlete && (
           <Link
             to="/logs/new"
-            className="aquvia-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm whitespace-nowrap shrink-0"
+            className="aquvia-btn-pill inline-flex min-h-[44px] items-center gap-2 px-5 py-2 text-sm whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>練習を記録する</span>
@@ -76,7 +76,7 @@ export const PracticeLogListPage: React.FC = () => {
       </div>
 
       {days.length === 0 ? (
-        <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
+        <div className="aquvia-surface rounded-3xl p-8 text-center text-sm text-[var(--text-muted)]">
           {isAthlete
             ? 'まだ練習記録がありません。「練習を記録する」から最初の記録を作成してください。'
             : '選手から登録された練習記録はまだありません。'}
@@ -105,7 +105,7 @@ export const PracticeLogListPage: React.FC = () => {
               <Link
                 key={day.id}
                 to={`/logs/day/${day.id}`}
-                className="aquvia-surface block min-h-[44px] rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)]"
+                className="aquvia-surface block min-h-[44px] rounded-3xl p-5 transition hover:border-[var(--accent)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 font-mono-num text-base font-bold text-[var(--text-primary)]">

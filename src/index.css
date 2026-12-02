@@ -9,13 +9,13 @@
     --font-sans: "Plus Jakarta Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Canvas & Surfaces */
+    /* Canvas & Surfaces (PURE × GRAPHITE Light) */
     --bg-canvas: #f4f6f9;
     --bg-surface: #ffffff;
     --bg-elevated: #edf1f6;
-    --bg-subtle: #e5ebf3;
-    --bg-glass: rgba(255, 255, 255, 0.88);
-    --bg-brand-stage: #07090d;
+    --bg-subtle: #e4eaf2;
+    --bg-glass: rgba(255, 255, 255, 0.90);
+    --bg-brand-stage: #000000;
 
     /* Typography */
     --text-primary: #0b1220;
@@ -23,16 +23,25 @@
     --text-muted: #64748b;
 
     /* Borders & Dividers */
-    --border-subtle: rgba(15, 23, 42, 0.09);
-    --border-strong: rgba(15, 23, 42, 0.18);
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.16);
 
-    /* Accent (Deep Flow Aqua - AA Contrast on Light) */
+    /* Accent (Deep Ocean Aqua - AA Contrast on Light) */
     --accent: #0077b6;
     --accent-hover: #005f94;
     --accent-soft: rgba(0, 119, 182, 0.10);
     --accent-border: rgba(0, 119, 182, 0.28);
     --accent-ink: #ffffff;
     --focus-ring: #0077b6;
+
+    /* High-contrast Pill CTA & Capsule Active Tokens (Mockup 8 Light) */
+    --cta-contrast-bg: #0b1220;
+    --cta-contrast-hover: #1e293b;
+    --cta-contrast-ink: #ffffff;
+
+    /* Hero Banner Tokens */
+    --hero-bg: linear-gradient(135deg, #f8fbff 0%, #e6f2fa 60%, #edf4fb 100%);
+    --hero-border: rgba(0, 119, 182, 0.18);
 
     /* Semantic Status */
     --status-success-bg: #ecfdf5;
@@ -48,10 +57,10 @@
     --status-danger-text: #9f1239;
 
     /* Elevation & Flow Motifs */
-    --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.05), 0 4px 12px rgba(11, 18, 32, 0.03);
+    --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.05), 0 6px 18px rgba(11, 18, 32, 0.04);
     --shadow-elevated: 0 12px 32px rgba(11, 18, 32, 0.10);
-    --flow-highlight: rgba(0, 119, 182, 0.07);
-    --flow-streak: rgba(15, 23, 42, 0.045);
+    --flow-highlight: rgba(0, 119, 182, 0.08);
+    --flow-streak: rgba(15, 23, 42, 0.04);
   }
 
   /* =========================================================
@@ -59,11 +68,11 @@
    * ========================================================= */
   .dark {
     /* Canvas & Surfaces */
-    --bg-canvas: #05070a;
-    --bg-surface: #0f131a;
-    --bg-elevated: #161b24;
-    --bg-subtle: #1d2430;
-    --bg-glass: rgba(9, 12, 17, 0.86);
+    --bg-canvas: #030508;
+    --bg-surface: #0e131b;
+    --bg-elevated: #151b26;
+    --bg-subtle: #1d2533;
+    --bg-glass: rgba(5, 7, 11, 0.90);
     --bg-brand-stage: #000000;
 
     /* Typography */
@@ -72,16 +81,25 @@
     --text-muted: #8492a6;
 
     /* Borders & Dividers */
-    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-subtle: rgba(255, 255, 255, 0.085);
     --border-strong: rgba(255, 255, 255, 0.16);
 
-    /* Accent (Restrained Electric Aqua) */
+    /* Accent (Electric Flow Cyan) */
     --accent: #38bdf8;
     --accent-hover: #7dd3fc;
-    --accent-soft: rgba(56, 189, 248, 0.14);
-    --accent-border: rgba(56, 189, 248, 0.34);
+    --accent-soft: rgba(56, 189, 248, 0.15);
+    --accent-border: rgba(56, 189, 248, 0.36);
     --accent-ink: #05070a;
     --focus-ring: #38bdf8;
+
+    /* High-contrast Pill CTA & Capsule Active Tokens (Mockups 1, 4, 5, 6 Dark) */
+    --cta-contrast-bg: #f8fafc;
+    --cta-contrast-hover: #e2e8f0;
+    --cta-contrast-ink: #05070a;
+
+    /* Hero Banner Tokens (Deep Ocean Flow Dark) */
+    --hero-bg: linear-gradient(135deg, #061322 0%, #0a233d 55%, #0c1726 100%);
+    --hero-border: rgba(56, 189, 248, 0.22);
 
     /* Semantic Status */
     --status-success-bg: rgba(16, 185, 129, 0.12);
@@ -97,9 +115,9 @@
     --status-danger-text: #fda4af;
 
     /* Elevation & Flow Motifs */
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.28);
-    --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.65);
-    --flow-highlight: rgba(56, 189, 248, 0.085);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.50), 0 10px 28px rgba(0, 0, 0, 0.36);
+    --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.72);
+    --flow-highlight: rgba(56, 189, 248, 0.12);
     --flow-streak: rgba(255, 255, 255, 0.04);
   }
 
@@ -170,10 +188,42 @@
     border: 1px solid var(--border-subtle);
   }
 
+  .aquvia-hero-banner {
+    position: relative;
+    overflow: hidden;
+    background: var(--hero-bg);
+    border: 1px solid var(--hero-border);
+    box-shadow: var(--shadow-card);
+  }
+
+  .aquvia-hero-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(65% 80% at 88% 15%, var(--flow-highlight), transparent 70%),
+      radial-gradient(50% 60% at 15% 95%, var(--flow-streak), transparent 72%);
+  }
+
   .aquvia-glass {
     background-color: var(--bg-glass);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  /* Capsule Segmented Track & Active Pill (Mockups 4 & 6) */
+  .aquvia-capsule-track {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 9999px;
+    padding: 0.25rem;
+  }
+
+  .aquvia-capsule-active {
+    background-color: var(--cta-contrast-bg);
+    color: var(--cta-contrast-ink);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
   }
 
   /* Inputs */
@@ -186,7 +236,7 @@
   }
 
   .dark .aquvia-input {
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-elevated);
   }
 
   .aquvia-input::placeholder {
@@ -203,12 +253,25 @@
     min-height: 44px;
     background-color: var(--accent);
     color: var(--accent-ink);
-    font-weight: 600;
+    font-weight: 700;
     transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
   }
 
   .aquvia-btn-primary:hover:not(:disabled) {
     background-color: var(--accent-hover);
+  }
+
+  .aquvia-btn-pill {
+    min-height: 48px;
+    border-radius: 9999px;
+    background-color: var(--cta-contrast-bg);
+    color: var(--cta-contrast-ink);
+    font-weight: 700;
+    transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
+  }
+
+  .aquvia-btn-pill:hover:not(:disabled) {
+    background-color: var(--cta-contrast-hover);
   }
 
   .aquvia-btn-secondary {
@@ -253,8 +316,8 @@
     inset: 0;
     pointer-events: none;
     background:
-      radial-gradient(75% 55% at 82% 18%, rgba(56, 189, 248, 0.14), transparent 70%),
-      radial-gradient(65% 50% at 18% 88%, rgba(255, 255, 255, 0.06), transparent 72%);
+      radial-gradient(75% 55% at 82% 18%, rgba(56, 189, 248, 0.16), transparent 70%),
+      radial-gradient(65% 50% at 18% 88%, rgba(56, 189, 248, 0.08), transparent 72%);
   }
 
   .aquvia-flow-divider {

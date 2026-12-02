@@ -233,7 +233,7 @@ export const PracticeLogDetailPage: React.FC = () => {
 
   if (!day) {
     return (
-      <div className="aquvia-surface rounded-2xl p-8 text-center text-sm text-[var(--text-secondary)]">
+      <div className="aquvia-surface rounded-3xl p-8 text-center text-sm text-[var(--text-secondary)]">
         練習日の記録が見つかりません。
       </div>
     );
@@ -325,7 +325,7 @@ export const PracticeLogDetailPage: React.FC = () => {
       {saveNotice && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-3 text-sm font-medium text-[var(--status-success-text)]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-3 text-sm font-medium text-[var(--status-success-text)]"
         >
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -336,13 +336,13 @@ export const PracticeLogDetailPage: React.FC = () => {
       )}
 
       {actionError && (
-        <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
+        <div className="rounded-3xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
           {actionError}
         </div>
       )}
 
       {/* Day Header */}
-      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-3">
+      <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -360,7 +360,7 @@ export const PracticeLogDetailPage: React.FC = () => {
             {isAthlete && (
               <Link
                 to={`/logs/new?dayId=${day.id}`}
-                className="aquvia-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
+                className="aquvia-btn-pill inline-flex min-h-[44px] items-center gap-1.5 px-4 text-xs whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 <span>この日にメニュー追加</span>
@@ -372,7 +372,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                 setDayNoteDraft(day.note ?? '');
                 setEditingDayNote(true);
               }}
-              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
+              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
             >
               <Edit2 className="h-3.5 w-3.5" />
               <span>日次メモ編集</span>
@@ -389,7 +389,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                     label: `${day.practice_date} の練習日記録`,
                   });
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 whitespace-nowrap"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>この日を削除</span>
@@ -408,13 +408,13 @@ export const PracticeLogDetailPage: React.FC = () => {
               rows={2}
               value={dayNoteDraft}
               onChange={(e) => setDayNoteDraft(e.target.value)}
-              className="aquvia-input w-full rounded-xl px-3 py-2 text-sm"
+              className="aquvia-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
             />
             <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingDayNote(false)}
-                className="aquvia-btn-secondary min-h-[44px] rounded-xl px-3.5 text-xs"
+                className="aquvia-btn-secondary min-h-[44px] rounded-full px-4 text-xs"
               >
                 キャンセル
               </button>
@@ -422,7 +422,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveDayNote()}
-                className="aquvia-btn-primary min-h-[44px] rounded-xl px-4 text-xs disabled:opacity-50"
+                className="aquvia-btn-pill min-h-[44px] px-5 text-xs disabled:opacity-50"
               >
                 メモを保存
               </button>
@@ -456,7 +456,7 @@ export const PracticeLogDetailPage: React.FC = () => {
         return (
           <section
             key={entry.id}
-            className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4"
+            className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
               <div className="min-w-0">
@@ -487,7 +487,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                 {isAthlete && (
                   <Link
                     to={`/logs/entry/${entry.id}/edit`}
-                    className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs whitespace-nowrap"
+                    className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
                   >
                     <Edit2 className="h-3.5 w-3.5" />
                     <span>記録を編集</span>
@@ -505,7 +505,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                         label: `${ver?.title ?? '実施メニュー'} の記録`,
                       });
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 whitespace-nowrap"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>記録を削除</span>
@@ -515,7 +515,7 @@ export const PracticeLogDetailPage: React.FC = () => {
             </div>
 
             {/* Coach Planned vs Athlete Actual Comparison Strip */}
-            <div className="aquvia-surface-elevated grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl p-3 text-xs">
+            <div className="aquvia-surface-elevated grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-2xl p-3.5 text-xs">
               <div>
                 <div className="font-semibold text-[var(--text-muted)]">
                   コーチの予定距離
@@ -549,7 +549,7 @@ export const PracticeLogDetailPage: React.FC = () => {
             </div>
 
             {entry.impression && (
-              <div className="aquvia-surface-elevated rounded-xl p-3.5 text-sm text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+              <div className="aquvia-surface-elevated rounded-2xl p-3.5 text-sm text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
                 <span className="text-xs font-semibold text-[var(--text-muted)] mr-2">
                   選手の感想:
                 </span>
@@ -627,7 +627,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                                     return (
                                       <div
                                         key={setNum}
-                                        className="rounded-lg border border-dashed border-[var(--border-strong)] px-2.5 py-1.5 text-[11px] text-[var(--text-muted)]"
+                                        className="rounded-xl border border-dashed border-[var(--border-strong)] px-2.5 py-1.5 text-[11px] text-[var(--text-muted)]"
                                       >
                                         Set {setNum}: 未実施
                                       </div>
@@ -636,7 +636,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                                   return (
                                     <div
                                       key={setNum}
-                                      className="aquvia-surface-elevated rounded-lg px-3 py-2 space-y-1"
+                                      className="aquvia-surface-elevated rounded-xl px-3 py-2 space-y-1"
                                     >
                                       <div className="flex flex-wrap items-center gap-2 font-mono-num font-semibold text-[var(--text-primary)]">
                                         <span>
@@ -717,7 +717,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                               label: `${row.distance_m}m×${row.reps}×${row.sets} ${row.stroke} の記録`,
                             });
                           }}
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 whitespace-nowrap"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 text-xs font-semibold text-[var(--status-danger-text)] hover:opacity-90 whitespace-nowrap"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>削除</span>
@@ -744,7 +744,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                       setCommentSetResultId('');
                       setCommentBody('');
                     }}
-                    className="aquvia-btn-primary min-h-[44px] rounded-xl px-3.5 text-xs whitespace-nowrap shrink-0"
+                    className="aquvia-btn-pill min-h-[44px] px-4 text-xs whitespace-nowrap shrink-0"
                   >
                     コメントを書く
                   </button>
@@ -767,7 +767,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                     return (
                       <div
                         key={c.id}
-                        className="aquvia-surface-elevated rounded-xl p-3.5 text-sm"
+                        className="aquvia-surface-elevated rounded-2xl p-3.5 text-sm"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                           <span>
@@ -800,7 +800,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                         id={`comment-target-${entry.id}`}
                         value={commentSetResultId}
                         onChange={(e) => setCommentSetResultId(e.target.value)}
-                        className="aquvia-input w-full rounded-xl px-3 text-xs"
+                        className="aquvia-input w-full rounded-2xl px-3 text-xs"
                       >
                         <option value="">メニュー全体へのコメント</option>
                         {setResults.map((sr) => {
@@ -826,7 +826,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                     value={commentBody}
                     onChange={(e) => setCommentBody(e.target.value)}
                     placeholder="選手へのフィードバックコメント（投稿後の変更・削除はできません）"
-                    className="aquvia-input w-full rounded-xl px-3 py-2 text-sm"
+                    className="aquvia-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
                   />
                   <div className="flex flex-wrap justify-end gap-2">
                     <button
@@ -836,7 +836,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                         setCommentEntryId('');
                         setCommentSetResultId('');
                       }}
-                      className="aquvia-btn-secondary min-h-[44px] rounded-xl px-3.5 text-xs"
+                      className="aquvia-btn-secondary min-h-[44px] rounded-full px-4 text-xs"
                     >
                       キャンセル
                     </button>
@@ -844,7 +844,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                       type="button"
                       disabled={saving || !commentBody.trim()}
                       onClick={() => void handleSubmitComment(entry.id)}
-                      className="aquvia-btn-primary min-h-[44px] rounded-xl px-4 text-xs disabled:opacity-50"
+                      className="aquvia-btn-pill min-h-[44px] px-5 text-xs disabled:opacity-50"
                     >
                       {saving ? '送信中...' : 'コメントを投稿'}
                     </button>
@@ -857,7 +857,7 @@ export const PracticeLogDetailPage: React.FC = () => {
       })}
 
       {/* Record History Timeline */}
-      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-3">
+      <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
           <History className="h-4 w-4 text-[var(--accent)] shrink-0" />
           <span>変更履歴</span>
@@ -879,7 +879,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                     {formatIsoToJstDateTime(h.changed_at)}
                   </span>
                 </div>
-                <div className="aquvia-surface-elevated rounded-lg px-3 py-2 text-xs text-[var(--text-secondary)] space-y-1 break-words [overflow-wrap:anywhere]">
+                <div className="aquvia-surface-elevated rounded-2xl px-3 py-2 text-xs text-[var(--text-secondary)] space-y-1 break-words [overflow-wrap:anywhere]">
                   <div>変更前: {formatOldDataSummary(h.table_name, h.old_data)}</div>
                   <div className="font-medium text-[var(--text-primary)]">
                     現在:{' '}
@@ -906,7 +906,7 @@ export const PracticeLogDetailPage: React.FC = () => {
           aria-labelledby="delete-log-modal-title"
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4"
         >
-          <div className="aquvia-surface w-full max-w-md rounded-2xl border-[var(--status-danger-border)] p-6 shadow-2xl space-y-4">
+          <div className="aquvia-surface w-full max-w-md rounded-3xl border-[var(--status-danger-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3
                 id="delete-log-modal-title"
@@ -919,7 +919,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                 aria-label="閉じる"
                 disabled={saving}
                 onClick={() => setDeleteTarget(null)}
-                className="tap-target flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
+                className="tap-target flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -930,7 +930,7 @@ export const PracticeLogDetailPage: React.FC = () => {
               この操作は取り消せません。一覧画面からは非表示になり、変更履歴には記録が残ります。
             </p>
             {modalError && (
-              <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-text)]">
+              <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-text)]">
                 {modalError}
               </div>
             )}
@@ -939,7 +939,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => setDeleteTarget(null)}
-                className="aquvia-btn-secondary min-h-[44px] rounded-xl px-4 text-xs"
+                className="aquvia-btn-secondary min-h-[44px] rounded-full px-4 text-xs"
               >
                 キャンセル
               </button>
@@ -947,7 +947,7 @@ export const PracticeLogDetailPage: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleConfirmDelete()}
-                className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                className="min-h-[44px] rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
                 {saving ? '削除中...' : '削除を実行する'}
               </button>

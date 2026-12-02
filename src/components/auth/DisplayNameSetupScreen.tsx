@@ -98,7 +98,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
 
         <form
           onSubmit={handleSubmit}
-          className="aquvia-surface rounded-2xl p-6 space-y-4"
+          className="aquvia-surface rounded-3xl p-6 space-y-4"
         >
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
@@ -128,7 +128,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
                 if (errorMessage) setErrorMessage(null);
               }}
               placeholder={session.role === 'coach' ? '例: 佐藤 コーチ' : '例: 田中 太郎'}
-              className="aquvia-input mt-1.5 w-full min-h-[48px] rounded-xl px-3.5 text-base"
+              className="aquvia-input mt-1.5 w-full min-h-[48px] rounded-2xl px-4 text-base"
             />
             <p className="mt-1.5 text-xs text-[var(--text-muted)]">
               1〜{DISPLAY_NAME_MAX_LENGTH}文字で入力してください。設定画面からいつでも変更できます。
@@ -138,7 +138,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
           {errorMessage && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs text-[var(--status-danger-text)]"
+              className="flex items-start gap-2 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs text-[var(--status-danger-text)]"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
@@ -148,7 +148,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
           <button
             type="submit"
             disabled={!isOnline || isSyncing || isUpdatingProfile || !hasOwnProfileInCache}
-            className="aquvia-btn-primary flex w-full min-h-[48px] items-center justify-center rounded-xl px-4 text-sm disabled:opacity-50"
+            className="aquvia-btn-pill flex w-full items-center justify-center px-6 text-sm disabled:opacity-50"
           >
             {isUpdatingProfile ? '登録中...' : '表示名を登録して始める'}
           </button>
@@ -159,7 +159,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
             type="button"
             disabled={isUpdatingProfile}
             onClick={() => void switchSlot(otherSlot)}
-            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-xs disabled:opacity-50"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center rounded-full px-4 text-xs disabled:opacity-50"
           >
             {otherMeta ? `${otherLabel} (${otherMeta.displayName || '表示名未設定'})` : otherLabel}
           </button>
@@ -167,7 +167,7 @@ export const DisplayNameSetupScreen: React.FC = () => {
             type="button"
             disabled={isUpdatingProfile}
             onClick={() => void signOutSlot(session.slot)}
-            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs disabled:opacity-50"
+            className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>この枠のみサインアウト</span>

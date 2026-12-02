@@ -11,12 +11,15 @@ import {
   formatDistanceM,
   formatTimeMs,
 } from '../../utils/swimCalculations';
-import { computeAnalyticsSummary } from '../../utils/analyticsCalculations';
+import {
+  computeAnalyticsPeriodBuckets,
+  computeAnalyticsSummary,
+} from '../../utils/analyticsCalculations';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
 export const AnalyticsPage: React.FC = () => {
   const { dataset, competitions } = useSwimData();
-  const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year' | 'all'>('month');
+  const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year'>('month');
   const [strokeFilter, setStrokeFilter] = useState<string>('Fr');
 
   const versionById = useMemo(
@@ -53,6 +56,23 @@ export const AnalyticsPage: React.FC = () => {
     [activeDays, activeEntries, dataset.set_results, versionById, timeRange, today]
   );
 
+  const periodBuckets = useMemo(
+    () =>
+      computeAnalyticsPeriodBuckets(
+        activeDays,
+        activeEntries,
+        versionById,
+        timeRange,
+        today
+      ),
+    [activeDays, activeEntries, versionById, timeRange, today]
+  );
+
+  const maxBucketDistanceM = useMemo(
+    () => periodBuckets.reduce((m, b) => Math.max(m, b.distanceM), 0),
+    [periodBuckets]
+  );
+
   const intensityList = useMemo(() => {
     let totalDist = 0;
     const intensityTotals = new Map<string, number>();
@@ -60,7 +80,6 @@ export const AnalyticsPage: React.FC = () => {
     const filteredDayIds = new Set(
       activeDays
         .filter((d) => {
-          if (timeRange === 'all') return true;
           const refTime = new Date(today).getTime();
           const dTime = new Date(d.practice_date).getTime();
           const diffDays = (refTime - dTime) / 86400000;
@@ -138,11 +157,18 @@ export const AnalyticsPage: React.FC = () => {
     [competitions, today]
   );
 
+  const rangeHeading =
+    timeRange === 'week'
+      ? '直近7日間の合計距離'
+      : timeRange === 'month'
+      ? '直近30日間の合計距離'
+      : '直近12ヶ月の合計距離';
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
             <BarChart3 className="h-5 w-5" />
           </div>
           <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
@@ -150,23 +176,23 @@ export const AnalyticsPage: React.FC = () => {
           </h1>
         </div>
 
-        {/* Time Range Toggle */}
+        {/* Capsule Time Range Toggle (Mockup 6) */}
         <div
-          className="aquvia-surface-elevated inline-flex flex-wrap rounded-xl p-1"
+          className="aquvia-capsule-track inline-flex rounded-full p-1"
           role="group"
           aria-label="期間切替"
         >
-          {(['week', 'month', 'year', 'all'] as const).map((r) => {
-            const labels = { week: '週', month: '月', year: '年', all: '全期間' };
+          {(['week', 'month', 'year'] as const).map((r) => {
+            const labels = { week: '週', month: '月', year: '年' };
             const active = timeRange === r;
             return (
               <button
                 key={r}
                 type="button"
                 onClick={() => setTimeRange(r)}
-                className={`min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center whitespace-nowrap ${
+                className={`min-h-[44px] min-w-[48px] px-4 text-xs font-bold rounded-full transition-colors flex items-center justify-center whitespace-nowrap ${
                   active
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm'
+                    ? 'aquvia-capsule-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -177,48 +203,160 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
-          <div className="text-xs text-[var(--text-muted)]">総距離</div>
-          <div className="font-mono-num text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-            {formatDistanceM(summary.totalDistanceM)}
+      {/* Hero Total Distance + Cyan Vertical Bar Chart (Mockup 6, Real Data Only) */}
+      <section className="aquvia-hero-banner rounded-3xl p-5 sm:p-6 space-y-5">
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">
+              {rangeHeading}
+            </div>
+            <div className="font-mono-num text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+              {formatDistanceM(summary.totalDistanceM)}
+            </div>
+          </div>
+
+          <div className="font-mono-num text-xs text-[var(--text-secondary)]">
+            実施 {summary.activeDaysCount}日 · {summary.totalEntriesCount}回
           </div>
         </div>
 
-        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+        <div className="relative z-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-4">
+          {maxBucketDistanceM <= 0 ? (
+            <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+              この期間の練習距離データはまだありません。
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-stretch gap-2.5">
+                <div className="flex flex-col justify-between text-right font-mono-num text-[10px] text-[var(--text-muted)] py-0.5 shrink-0">
+                  <span>{formatDistanceM(maxBucketDistanceM)}</span>
+                  <span>0m</span>
+                </div>
+
+                <div className="flex-1 min-w-0 flex items-end gap-1.5 sm:gap-2.5 h-36 sm:h-44 border-b border-[var(--border-subtle)] pb-1">
+                  {periodBuckets.map((bucket) => {
+                    const heightPct =
+                      bucket.distanceM > 0
+                        ? Math.max(8, Math.round((bucket.distanceM / maxBucketDistanceM) * 100))
+                        : 0;
+                    return (
+                      <div
+                        key={bucket.key}
+                        title={`${bucket.label}: ${formatDistanceM(bucket.distanceM)}`}
+                        className="flex-1 h-full flex flex-col justify-end items-center min-w-0"
+                      >
+                        {bucket.distanceM > 0 ? (
+                          <div
+                            className="w-full max-w-[20px] rounded-t-full bg-gradient-to-b from-sky-300 via-sky-500 to-sky-700 dark:from-cyan-300 dark:via-sky-400 dark:to-sky-700 shadow-[0_0_12px_rgba(56,189,248,0.28)] transition-all"
+                            style={{ height: `${heightPct}%` }}
+                          />
+                        ) : (
+                          <div className="h-[3px] w-full max-w-[14px] rounded-full bg-[var(--border-subtle)]" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2.5 pl-11 sm:pl-12">
+                {periodBuckets.map((bucket, idx) => {
+                  const showLabel =
+                    periodBuckets.length <= 7 ||
+                    idx % 2 === 0 ||
+                    idx === periodBuckets.length - 1;
+                  return (
+                    <div
+                      key={bucket.key}
+                      className="flex-1 min-w-0 text-center font-mono-num text-[10px] text-[var(--text-muted)] truncate"
+                    >
+                      {showLabel ? bucket.label : ''}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Secondary Summary Metrics */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-1 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">継続日数・Streak</div>
-          <div className="inline-flex items-center gap-1 font-mono-num text-lg sm:text-xl font-bold text-[var(--status-warning-text)]">
+          <div className="inline-flex items-center gap-1.5 font-mono-num text-xl font-bold text-[var(--status-warning-text)]">
             <Flame className="h-5 w-5 shrink-0" />
             <span>{summary.currentStreakDays}日連続</span>
           </div>
-          <div className="text-[10px] text-[var(--text-muted)] font-mono-num">
+          <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
             最大 {summary.maxStreakDays}日 · 実働 {summary.activeDaysCount}日
           </div>
         </div>
 
-        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+        <div className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-1 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">実施回数</div>
-          <div className="font-mono-num text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+          <div className="font-mono-num text-xl font-bold text-[var(--text-primary)]">
             {summary.activeDaysCount}日 / {summary.totalEntriesCount}回
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)]">
+            選択期間の登録回数
           </div>
         </div>
 
-        <div className="aquvia-surface rounded-2xl p-4 space-y-1 min-w-0">
+        <div className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-1 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">合計時間</div>
-          <div className="font-mono-num text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+          <div className="font-mono-num text-xl font-bold text-[var(--text-primary)]">
             {summary.totalDurationMs > 0 ? formatTimeMs(summary.totalDurationMs) : '—'}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)]">
+            記録された合計時間
           </div>
         </div>
       </section>
 
+      {/* Personal Bests (Mockup 6 Clean Hairline Card Grid) */}
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Award className="h-5 w-5 text-[var(--accent)]" />
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            種目別ベスト
+          </h2>
+        </div>
+        {summary.personalBests.length === 0 ? (
+          <p className="text-sm text-[var(--text-muted)]">
+            測定されたタイム記録がまだありません。
+          </p>
+        ) : (
+          <div className="aquvia-surface-elevated grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] rounded-2xl overflow-hidden">
+            {summary.personalBests.map((pb) => (
+              <div
+                key={pb.key}
+                className="p-4 flex sm:flex-col items-center sm:items-start justify-between gap-2 min-w-0"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {pb.stroke} ({pb.distanceM}m)
+                  </div>
+                  <div className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                    {pb.date} 達成
+                  </div>
+                </div>
+                <div className="font-mono-num text-xl font-extrabold text-[var(--text-primary)] shrink-0">
+                  {formatTimeMs(pb.bestTimeMs)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Stroke Breakdown (Fr, Ba, Br, Fly, IM) */}
-      <section className="aquvia-surface rounded-2xl p-4 sm:p-5 space-y-4">
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
         <h2 className="text-base font-bold text-[var(--text-primary)]">
           種目別の距離・本数・セット数
         </h2>
         {summary.strokeBreakdown.length === 0 ? (
-          <div className="aquvia-surface-elevated rounded-xl py-4 px-4 text-sm text-[var(--text-muted)]">
+          <div className="aquvia-surface-elevated rounded-2xl py-4 px-4 text-sm text-[var(--text-muted)]">
             選択期間の練習記録がありません。
           </div>
         ) : (
@@ -226,7 +364,7 @@ export const AnalyticsPage: React.FC = () => {
             {summary.strokeBreakdown.map((item) => (
               <div
                 key={item.stroke}
-                className="aquvia-surface-elevated rounded-xl p-3.5 space-y-1 min-w-0"
+                className="aquvia-surface-elevated rounded-2xl p-3.5 space-y-1 min-w-0"
               >
                 <div className="text-xs font-bold text-[var(--accent)]">
                   {item.stroke}
@@ -243,44 +381,8 @@ export const AnalyticsPage: React.FC = () => {
         )}
       </section>
 
-      {/* Personal Bests */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <Award className="h-5 w-5 text-[var(--status-warning-text)]" />
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            自己ベスト (Personal Bests)
-          </h2>
-        </div>
-        {summary.personalBests.length === 0 ? (
-          <p className="text-sm text-[var(--text-muted)]">
-            測定されたタイム記録がまだありません。
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {summary.personalBests.map((pb) => (
-              <div
-                key={pb.key}
-                className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
-                    {pb.key}
-                  </div>
-                  <div className="font-mono-num text-[11px] text-[var(--text-muted)]">
-                    {pb.date} 達成
-                  </div>
-                </div>
-                <div className="font-mono-num text-base font-bold text-[var(--accent)] shrink-0">
-                  {formatTimeMs(pb.bestTimeMs)}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
       {/* Intensity Breakdown */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
         <h2 className="text-base font-bold text-[var(--text-primary)]">
           強度別の距離と割合
         </h2>
@@ -302,7 +404,7 @@ export const AnalyticsPage: React.FC = () => {
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                   <div
-                    className="h-full rounded-full bg-[var(--accent)]"
+                    className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400"
                     style={{ width: `${Math.min(100, row.pct)}%` }}
                   />
                 </div>
@@ -313,7 +415,7 @@ export const AnalyticsPage: React.FC = () => {
       </section>
 
       {/* Time Trend per Stroke & Distance */}
-      <section className="aquvia-surface rounded-2xl p-5 space-y-4">
+      <section className="aquvia-surface rounded-3xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-[var(--accent)]" />
@@ -332,7 +434,7 @@ export const AnalyticsPage: React.FC = () => {
               id="analytics-stroke-filter"
               value={strokeFilter}
               onChange={(e) => setStrokeFilter(e.target.value)}
-              className="aquvia-input rounded-xl px-3 text-xs font-semibold"
+              className="aquvia-input rounded-2xl px-3.5 text-xs font-semibold"
             >
               {STROKE_TYPES.map((s) => (
                 <option key={s} value={s}>
@@ -363,7 +465,7 @@ export const AnalyticsPage: React.FC = () => {
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                     <div
-                      className="h-full rounded-full bg-[var(--accent)]"
+                      className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400"
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
@@ -376,7 +478,7 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Competition Countdown */}
       {upcomingComps.length > 0 && (
-        <section className="aquvia-surface rounded-2xl p-5 space-y-3">
+        <section className="aquvia-surface rounded-3xl p-5 space-y-3">
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-[var(--accent)]" />
             <h2 className="text-base font-bold text-[var(--text-primary)]">
