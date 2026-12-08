@@ -1216,13 +1216,13 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await row1Hr.fill('22〜25');
     await row1Hr.blur();
     await expect(row1Hr).toHaveValue('22〜25');
-    await page.locator('input[id$="-instruction"]').first().fill('第1行残す');
+    await page.locator('textarea[id$="-instruction"]').first().fill('第1行残す');
 
     // Add Row 2 for deletion cancel & confirm test + HR '~20'
     await page.getByRole('button', { name: 'メニュー行を追加' }).click();
     const row2Hr = page.locator('input[id$="-hr"]').nth(1);
     await row2Hr.fill('~20');
-    await page.locator('input[id$="-instruction"]').nth(1).fill('削除テスト行');
+    await page.locator('textarea[id$="-instruction"]').nth(1).fill('削除テスト行');
 
     // Add Row 3 with HR 'MAX' and circle 800 -> 8:00
     await page.getByRole('button', { name: 'メニュー行を追加' }).click();
@@ -1235,7 +1235,7 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await row3Circle.blur();
     await expect(row3Circle).toHaveValue('8:00');
     await page.locator('input[id$="-hr"]').nth(2).fill('MAX');
-    await page.locator('input[id$="-instruction"]').nth(2).fill('第3行MAX');
+    await page.locator('textarea[id$="-instruction"]').nth(2).fill('第3行MAX');
 
     // Click delete on Row 2 -> Cancel must preserve ALL edits and order
     await page.getByRole('button', { name: '行を削除' }).nth(1).click();
@@ -1243,15 +1243,15 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
     await expect(deleteDialog).toBeVisible();
     await deleteDialog.getByRole('button', { name: 'キャンセル' }).click();
     await expect(deleteDialog).toBeHidden();
-    await expect(page.locator('input[id$="-instruction"]').nth(1)).toHaveValue('削除テスト行');
+    await expect(page.locator('textarea[id$="-instruction"]').nth(1)).toHaveValue('削除テスト行');
     await expect(page.locator('input[id$="-hr"]').nth(1)).toHaveValue('~20');
     await expect(page.locator('input[id$="-hr"]').nth(2)).toHaveValue('MAX');
 
     // Delete Row 2 for real
     await page.getByRole('button', { name: '行を削除' }).nth(1).click();
     await page.getByRole('dialog', { name: 'メニュー行を削除しますか？' }).getByRole('button', { name: '削除する' }).click();
-    await expect(page.locator('input[id$="-instruction"]')).toHaveCount(2);
-    await expect(page.locator('input[id$="-instruction"]').nth(1)).toHaveValue('第3行MAX');
+    await expect(page.locator('textarea[id$="-instruction"]')).toHaveCount(2);
+    await expect(page.locator('textarea[id$="-instruction"]').nth(1)).toHaveValue('第3行MAX');
 
     // Verify circle-based duration summary & disclaimer on editor:
     // Row 1: 4 * 1 * 1:30 = 6:00, Row 2: 1 * 1 * 8:00 = 8:00 -> 14分00秒

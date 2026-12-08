@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Archive, CheckCircle2, Edit3, Eye, EyeOff, Printer } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -13,6 +15,30 @@ import {
   formatDistanceM,
 } from '../../utils/swimCalculations';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
+
+
+function CollapsibleText({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!text) return null;
+  const isLong = text.length > 50 || text.includes("\n");
+  if (!isLong) {
+    return <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</span>;
+  }
+  return (
+    <div className="space-y-1">
+      <div className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${!expanded ? "line-clamp-2" : ""}`}>
+        {text}
+      </div>
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="no-print text-[11px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1"
+      >
+        {expanded ? "閉じる" : "続きを読む"}
+      </button>
+    </div>
+  );
+}
 
 export const MenuDetailPrintPage: React.FC = () => {
   const { menuId } = useParams<{ menuId: string }>();
@@ -122,7 +148,58 @@ export const MenuDetailPrintPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={async () => {
+              const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+              if (isIOS) {
+                try {
+                  const element = document.getElementById(`menu-print-sheet-${menu.id}`);
+                  if (!element) {
+                    window.print();
+                    return;
+                  }
+                  const canvas = await html2canvas(element, { scale: 2, useCORS: true, logging: false });
+                  const imgData = canvas.toDataURL("image/png");
+                  const pdf = new jsPDF("p", "mm", "a4");
+                  const imgWidth = 210;
+                  const pageHeight = 295;
+                  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                  let heightLeft = imgHeight;
+                  let position = 0;
+
+                  pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+                  heightLeft -= pageHeight;
+
+                  while (heightLeft >= 0) {
+                    position = heightLeft - imgHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+                    heightLeft -= pageHeight;
+                  }
+
+                  const pdfBlob = pdf.output("blob");
+                  const pdfFile = new File([pdfBlob], `${activeVersion.title || "menu"}.pdf`, { type: "application/pdf" });
+
+                  if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                    await navigator.share({
+                      files: [pdfFile],
+                      title: activeVersion.title,
+                      text: "練習メニューPDF",
+                    });
+                  } else {
+                    const pdfUrl = URL.createObjectURL(pdfBlob);
+                    const newWindow = window.open(pdfUrl, "_blank");
+                    if (!newWindow) {
+                      alert("ポップアップがブロックされました。Safariの共有メニューまたはリンクからPDFをご確認ください。");
+                    }
+                  }
+                } catch (err) {
+                  console.error("PDF generation failed, falling back to window.print()", err);
+                  window.print();
+                }
+              } else {
+                window.print();
+              }
+            }}
             className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs whitespace-nowrap"
           >
             <Printer className="h-4 w-4" />
@@ -205,7 +282,7 @@ export const MenuDetailPrintPage: React.FC = () => {
       </div>
 
       {/* Poolside / Print-ready Single-Screen Menu Sheet */}
-      <article className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none">
+      <article id={`menu-print-sheet-${menu.id}`} className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none">
         <header className="border-b border-[var(--border-subtle)] pb-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
@@ -287,9 +364,9 @@ export const MenuDetailPrintPage: React.FC = () => {
                   </div>
                 )}
                 {memo && (
-                  <p className="text-xs text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
-                    {memo}
-                  </p>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    <CollapsibleText text={memo} />
+                  </div>
                 )}
               </div>
             );
@@ -349,7 +426,11 @@ export const MenuDetailPrintPage: React.FC = () => {
                       {formatDistanceM(rowDist)}
                     </td>
                     <td className="py-2.5 pl-3 text-xs text-[var(--text-secondary)]">
-                      {[row.instruction, row.free_text].filter(Boolean).join(' / ') || '—'}
+                      {([row.instruction, row.free_text].filter(Boolean).join(' / ')) ? (
+                        <CollapsibleText text={[row.instruction, row.free_text].filter(Boolean).join(' / ')} />
+                      ) : (
+                        "—"
+                      )}
                     </td>
                   </tr>
                 );

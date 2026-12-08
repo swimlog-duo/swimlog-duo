@@ -784,17 +784,17 @@ export const MenuEditorPage: React.FC = () => {
                     htmlFor={`${idBase}-instruction`}
                     className="block text-[11px] font-semibold text-[var(--text-muted)]"
                   >
-                    {row.is_group_header ? 'ブロック見出し' : '詳細指示'}
+                    {row.is_group_header ? 'ブロック見出し' : '詳細指示（複数行可）'}
                   </label>
-                  <input
+                  <textarea
                     id={`${idBase}-instruction`}
-                    type="text"
+                    rows={2}
                     value={row.instruction}
                     onChange={(e) => updateRow(index, { instruction: e.target.value })}
                     placeholder={
                       row.is_group_header ? '例: Main Set' : '例: 後半ビルドアップ'
                     }
-                    className="aquvia-input mt-1 w-full rounded-2xl px-3 text-base sm:text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-base sm:text-sm resize-y min-h-[48px]"
                   />
                 </div>
                 <div className="min-w-0">
@@ -802,15 +802,15 @@ export const MenuEditorPage: React.FC = () => {
                     htmlFor={`${idBase}-free-text`}
                     className="block text-[11px] font-semibold text-[var(--text-muted)]"
                   >
-                    メモ
+                    メモ（複数行可）
                   </label>
-                  <input
+                  <textarea
                     id={`${idBase}-free-text`}
-                    type="text"
+                    rows={2}
                     value={row.free_text}
                     onChange={(e) => updateRow(index, { free_text: e.target.value })}
                     placeholder="補足メモ（任意）"
-                    className="aquvia-input mt-1 w-full rounded-2xl px-3 text-base sm:text-sm"
+                    className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-base sm:text-sm resize-y min-h-[48px]"
                   />
                 </div>
               </div>
