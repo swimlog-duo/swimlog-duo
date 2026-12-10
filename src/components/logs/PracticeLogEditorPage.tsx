@@ -1111,7 +1111,7 @@ export const PracticeLogEditorPage: React.FC = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
@@ -1763,7 +1763,8 @@ export const PracticeLogEditorPage: React.FC = () => {
         </div>
 
         <button
-          type="submit"
+          type="button"
+            onClick={handleSubmit}
           disabled={submitting || !activeVersion}
           className="aquvia-btn-pill flex w-full min-h-[48px] items-center justify-center gap-2 px-6 text-sm disabled:opacity-50"
         >

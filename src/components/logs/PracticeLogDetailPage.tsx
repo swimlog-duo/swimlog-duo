@@ -1,13 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Edit2, History, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Edit2, MessageSquare, Plus, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { getRecordSyncState } from '../../lib/outboxOverlay';
 import type {
-  PracticeDayRow,
-  PracticeEntryRow,
-  SetResultRow,
+
 } from '../../types/database';
 import { formatIsoToJstDateTime, formatYmdWithWeekdayJst } from '../../utils/dateJst';
 import {
@@ -19,153 +17,6 @@ import {
 } from '../../utils/swimCalculations';
 import { normalizeDisplayName } from '../../utils/displayName';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
-
-function formatHistoryTableLabel(tableName: string): string {
-  switch (tableName) {
-    case 'practice_days':
-      return '練習日のメモ';
-    case 'practice_entries':
-      return 'メニュー全体の記録';
-    case 'set_results':
-      return 'セットごとの記録';
-    default:
-      return '練習記録';
-  }
-}
-
-function summarizeRawSplits(splits: unknown): string {
-  if (!Array.isArray(splits) || splits.length === 0) return '';
-  const hasStructured = splits.some(
-    (sp) =>
-      sp &&
-      typeof sp === 'object' &&
-      ('set' in sp || 'actual_dist_m' in sp || 'set_rating' in sp || 'set_impression' in sp)
-  );
-  if (hasStructured) {
-    const bySet = new Map<
-      number,
-      { times: string[]; rating: number | null; impression: string }
-    >();
-    for (const sp of splits) {
-      if (!sp || typeof sp !== 'object') continue;
-      const rec = sp as Record<string, unknown>;
-      const setNum = typeof rec.set === 'number' ? rec.set : 1;
-      const ms = typeof rec.time_ms === 'number' ? formatTimeMs(rec.time_ms) : '未測定';
-      const entry = bySet.get(setNum) ?? { times: [], rating: null, impression: '' };
-      entry.times.push(ms);
-      if (entry.rating === null && typeof rec.set_rating === 'number') {
-        entry.rating = rec.set_rating;
-      }
-      if (!entry.impression && typeof rec.set_impression === 'string' && rec.set_impression.trim()) {
-        entry.impression = rec.set_impression.trim();
-      }
-      bySet.set(setNum, entry);
-    }
-    return Array.from(bySet.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([setNum, info]) => {
-        const extras = [
-          info.rating != null ? `評価${info.rating}/5` : '',
-          info.impression ? `メモ: ${info.impression}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        return `Set${setNum}(${info.times.join('/')}${extras ? ` · ${extras}` : ''})`;
-      })
-      .join(' ');
-  }
-  const formatted = splits
-    .map((sp) => {
-      if (sp && typeof sp === 'object' && 'time_ms' in sp) {
-        const ms = (sp as { time_ms?: unknown }).time_ms;
-        return typeof ms === 'number' ? formatTimeMs(ms) : '未測定';
-      }
-      return '';
-    })
-    .filter(Boolean);
-  return formatted.join(' / ');
-}
-
-function formatOldDataSummary(
-  tableName: string,
-  oldData: Record<string, unknown> | null | undefined
-): string {
-  if (!oldData || typeof oldData !== 'object') return '変更前の内容あり';
-  const parts: string[] = [];
-
-  if (tableName === 'practice_days') {
-    if (typeof oldData.practice_date === 'string' && oldData.practice_date) {
-      parts.push(`日付: ${oldData.practice_date}`);
-    }
-    if ('note' in oldData) {
-      const noteText = typeof oldData.note === 'string' ? oldData.note.trim() : '';
-      parts.push(`メモ: ${noteText || '（なし）'}`);
-    }
-  } else if (tableName === 'practice_entries') {
-    if (typeof oldData.total_time_ms === 'number') {
-      parts.push(`合計時間: ${formatTimeMs(oldData.total_time_ms)}`);
-    }
-    if (typeof oldData.rating === 'number') {
-      parts.push(`評価: ${oldData.rating}/5`);
-    }
-    if ('impression' in oldData) {
-      const imp = typeof oldData.impression === 'string' ? oldData.impression.trim() : '';
-      parts.push(`感想: ${imp || '（なし）'}`);
-    }
-  } else if (tableName === 'set_results') {
-    if (typeof oldData.time_ms === 'number') {
-      parts.push(`代表タイム: ${formatTimeMs(oldData.time_ms)}`);
-    }
-    const splitsSummary = summarizeRawSplits(oldData.splits);
-    if (splitsSummary) {
-      parts.push(`ラップ: ${splitsSummary}`);
-    }
-    if (typeof oldData.rating === 'number') {
-      parts.push(`評価: ${oldData.rating}/5`);
-    }
-    if (typeof oldData.impression === 'string' && oldData.impression.trim()) {
-      parts.push(`メモ: ${oldData.impression.trim()}`);
-    }
-  }
-
-  return parts.length > 0 ? parts.join(' · ') : '変更前の記録';
-}
-
-function formatCurrentDataSummary(
-  tableName: string,
-  day: PracticeDayRow,
-  entriesById: Map<string, PracticeEntryRow>,
-  setsById: Map<string, SetResultRow>,
-  recordId: string
-): string {
-  if (tableName === 'practice_days' && recordId === day.id) {
-    if (day.is_deleted) return '削除済み（非表示）';
-    return `日付: ${day.practice_date} · メモ: ${day.note?.trim() || '（なし）'}`;
-  }
-  if (tableName === 'practice_entries') {
-    const entry = entriesById.get(recordId);
-    if (!entry) return '記録なし';
-    if (entry.is_deleted) return '削除済み（非表示）';
-    const parts: string[] = [];
-    if (entry.total_time_ms != null) parts.push(`合計時間: ${formatTimeMs(entry.total_time_ms)}`);
-    if (entry.rating != null) parts.push(`評価: ${entry.rating}/5`);
-    parts.push(`感想: ${entry.impression?.trim() || '（なし）'}`);
-    return parts.join(' · ');
-  }
-  if (tableName === 'set_results') {
-    const sr = setsById.get(recordId);
-    if (!sr) return '記録なし';
-    if (sr.is_deleted) return '削除済み（非表示）';
-    const parts: string[] = [];
-    if (sr.time_ms != null) parts.push(`代表タイム: ${formatTimeMs(sr.time_ms)}`);
-    const splitsSummary = summarizeRawSplits(sr.splits);
-    if (splitsSummary) parts.push(`ラップ: ${splitsSummary}`);
-    if (sr.rating != null) parts.push(`評価: ${sr.rating}/5`);
-    if (sr.impression?.trim()) parts.push(`メモ: ${sr.impression.trim()}`);
-    return parts.length > 0 ? parts.join(' · ') : '実施済（詳細なし）';
-  }
-  return '最新の状態';
-}
 
 export const PracticeLogDetailPage: React.FC = () => {
   const { dayId } = useParams<{ dayId: string }>();
@@ -303,8 +154,7 @@ export const PracticeLogDetailPage: React.FC = () => {
     }
   };
 
-  const entriesById = new Map(dataset.practice_entries.map((e) => [e.id, e]));
-  const setsById = new Map(dataset.set_results.map((s) => [s.id, s]));
+
 
   const relatedIds = new Set<string>([
     day.id,
@@ -316,9 +166,7 @@ export const PracticeLogDetailPage: React.FC = () => {
 
   const daySyncInfo = getRecordSyncState(outbox, Array.from(relatedIds));
 
-  const relatedHistory = dataset.record_history
-    .filter((h) => relatedIds.has(h.record_id))
-    .sort((a, b) => b.changed_at.localeCompare(a.changed_at));
+
 
   return (
     <div className="space-y-6">
@@ -549,11 +397,13 @@ export const PracticeLogDetailPage: React.FC = () => {
             </div>
 
             {entry.impression && (
-              <div className="aquvia-surface-elevated rounded-2xl p-3.5 text-sm text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
-                <span className="text-xs font-semibold text-[var(--text-muted)] mr-2">
-                  選手の感想:
-                </span>
-                {entry.impression}
+              <div className="aquvia-surface-elevated rounded-2xl p-4 text-sm text-[var(--text-primary)] space-y-1.5 break-words [overflow-wrap:anywhere]">
+                <div className="text-xs font-semibold text-[var(--text-muted)]">
+                  選手の感想
+                </div>
+                <p className="whitespace-pre-wrap leading-relaxed">
+                  {entry.impression}
+                </p>
               </div>
             )}
 
@@ -627,43 +477,42 @@ export const PracticeLogDetailPage: React.FC = () => {
                                     return (
                                       <div
                                         key={setNum}
-                                        className="rounded-xl border border-dashed border-[var(--border-strong)] px-2.5 py-1.5 text-[11px] text-[var(--text-muted)]"
+                                        className="rounded-2xl border border-dashed border-[var(--border-strong)] px-3.5 py-2 text-xs text-[var(--text-muted)]"
                                       >
                                         Set {setNum}: 未実施
                                       </div>
                                     );
                                   }
+                                  const measuredReps = s.reps.filter((r) => r.time_ms != null);
                                   return (
                                     <div
                                       key={setNum}
-                                      className="aquvia-surface-elevated rounded-xl px-3 py-2 space-y-1"
+                                      className="aquvia-surface-elevated rounded-2xl p-4 space-y-3"
                                     >
-                                      <div className="flex flex-wrap items-center gap-2 font-mono-num font-semibold text-[var(--text-primary)]">
-                                        <span>
-                                          Set {s.setNumber}: {s.actualDistM}m×{s.conductedReps}本
+                                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+                                        <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
+                                          Set {s.setNumber} <span className="font-normal text-xs text-[var(--text-muted)]">({s.actualDistM}m×{s.conductedReps}本)</span>
                                         </span>
                                         {s.rating != null && (
-                                          <span className="text-[var(--accent)]">
-                                            · 評価 {s.rating}/5
+                                          <span className="font-mono-num text-xs font-semibold text-[var(--accent)]">
+                                            評価 {s.rating}/5
                                           </span>
                                         )}
                                       </div>
-                                      {s.reps.length > 0 && (
-                                        <div className="font-mono-num text-[11px] text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
-                                          タイム:{' '}
-                                          {s.reps
-                                            .map(
-                                              (r) =>
-                                                `#${r.rep} ${
-                                                  r.time_ms != null ? formatTimeMs(r.time_ms) : '未測定'
-                                                }`
-                                            )
-                                            .join(' / ')}
+                                      {measuredReps.length > 0 && (
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-num text-xs">
+                                          {measuredReps.map((r) => (
+                                            <div key={r.rep} className="aquvia-surface rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                                              <span className="text-[11px] font-semibold text-[var(--text-muted)]">#{r.rep}</span>
+                                              <span className="font-bold text-[var(--text-primary)]">{formatTimeMs(r.time_ms)}</span>
+                                            </div>
+                                          ))}
                                         </div>
                                       )}
                                       {s.impression && (
-                                        <div className="text-[11px] text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
-                                          メモ: {s.impression}
+                                        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] space-y-1">
+                                          <span className="font-semibold text-[var(--text-muted)] block text-[10px]">メモ</span>
+                                          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">{s.impression}</p>
                                         </div>
                                       )}
                                     </div>
@@ -856,47 +705,7 @@ export const PracticeLogDetailPage: React.FC = () => {
         );
       })}
 
-      {/* Record History Timeline */}
-      <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-          <History className="h-4 w-4 text-[var(--accent)] shrink-0" />
-          <span>変更履歴</span>
-        </h2>
-        {relatedHistory.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">
-            まだ変更履歴はありません。
-          </p>
-        ) : (
-          <div className="divide-y divide-[var(--border-subtle)] text-xs">
-            {relatedHistory.map((h) => (
-              <div key={h.id} className="py-2.5 space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    {formatHistoryTableLabel(h.table_name)} ·{' '}
-                    {h.changed_by ? profileNameMap.get(h.changed_by) ?? '担当者' : '担当者'}
-                  </span>
-                  <span className="font-mono-num text-[var(--text-muted)]">
-                    {formatIsoToJstDateTime(h.changed_at)}
-                  </span>
-                </div>
-                <div className="aquvia-surface-elevated rounded-2xl px-3 py-2 text-xs text-[var(--text-secondary)] space-y-1 break-words [overflow-wrap:anywhere]">
-                  <div>変更前: {formatOldDataSummary(h.table_name, h.old_data)}</div>
-                  <div className="font-medium text-[var(--text-primary)]">
-                    現在:{' '}
-                    {formatCurrentDataSummary(
-                      h.table_name,
-                      day,
-                      entriesById,
-                      setsById,
-                      h.record_id
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      
 
       {/* Athlete Soft-Delete Confirmation Modal */}
       {deleteTarget && (

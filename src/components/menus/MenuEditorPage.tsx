@@ -464,7 +464,7 @@ export const MenuEditorPage: React.FC = () => {
   const pendingDeleteRow = pendingDeleteIndex >= 0 ? rows[pendingDeleteIndex] : null;
 
   return (
-    <form onSubmit={handleSave} className="space-y-5">
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
@@ -850,7 +850,8 @@ export const MenuEditorPage: React.FC = () => {
             キャンセル
           </button>
           <button
-            type="submit"
+            type="button"
+            onClick={handleSave}
             disabled={submitting || !validation.valid}
             className="aquvia-btn-pill inline-flex min-h-[48px] items-center justify-center gap-2 px-6 text-sm disabled:opacity-50 whitespace-nowrap"
           >
