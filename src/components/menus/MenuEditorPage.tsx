@@ -1,9 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Save, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
+  CopyPlus,
+  Edit3,
+  ListChecks,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { deleteDraft, loadDraft, saveDraft } from '../../lib/offlineDb';
+import { formatIsoToJstDate } from '../../utils/dateJst';
 import {
   BLOCK_TYPES,
   INTENSITY_LEVELS,
@@ -21,10 +35,51 @@ import {
   MAX_MENU_ROWS,
   validateMenuVersionInput,
 } from '../../utils/swimCalculations';
+import {
+  cloneMenuItemForReuse,
+  collectPastMenuItems,
+  filterPastMenuItems,
+} from '../../utils/menuReference';
+import { MenuOverviewList } from './MenuOverviewList';
 
 const DISTANCE_PRESETS = [25, 50, 75, 100, 150, 200, 300, 400, 500, 800, 1000, 1500];
 const REPS_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20];
 const SETS_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10];
+
+interface AutoResizeTextareaProps {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}
+
+const AutoResizeTextarea: React.FC<AutoResizeTextareaProps> = ({
+  id,
+  value,
+  onChange,
+  placeholder,
+}) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(76, el.scrollHeight)}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      id={id}
+      rows={3}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2.5 text-base sm:text-sm leading-relaxed whitespace-pre-wrap break-words resize-y min-h-[76px]"
+    />
+  );
+};
 
 interface PresetOrNumericFieldProps {
   id: string;
@@ -252,9 +307,23 @@ export const MenuEditorPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
   const [pendingDeleteRowId, setPendingDeleteRowId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'edit' | 'overview'>('edit');
+  const [focusRowId, setFocusRowId] = useState<string | null>(null);
+  const [showReferencePanel, setShowReferencePanel] = useState(false);
+  const [referenceTab, setReferenceTab] = useState<'items' | 'menus'>('items');
+  const [referenceIntensityFilter, setReferenceIntensityFilter] = useState<string>('ALL');
+  const [referenceSearch, setReferenceSearch] = useState('');
+  const [selectedRefMenuId, setSelectedRefMenuId] = useState<string | null>(null);
+  const [selectedRefItemKeys, setSelectedRefItemKeys] = useState<string[]>([]);
+  const [inlineRefRowId, setInlineRefRowId] = useState<string | null>(null);
+  const [refCopyNotice, setRefCopyNotice] = useState<string | null>(null);
   const isDirtyRef = useRef(false);
   const hydratedVersionIdRef = useRef<string | null>(sourceLatestVersion?.id ?? null);
   const loadedDraftScopeRef = useRef<string | null>(null);
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const referencePanelRef = useRef<HTMLElement | null>(null);
+  const draftTimerRef = useRef<number | null>(null);
+  const pendingDraftSaveRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     if (!sourceLatestVersion) return;
@@ -316,11 +385,27 @@ export const MenuEditorPage: React.FC = () => {
   }, [userId, isCoach, sourceMenuId, draftKey]);
 
   useEffect(() => {
-    if (!userId || !isCoach || !isDirtyRef.current || submittedRef.current) return;
+    if (
+      !userId ||
+      !isCoach ||
+      !isDirtyRef.current ||
+      submittedRef.current ||
+      submittingRef.current
+    ) {
+      return;
+    }
     const timer = window.setTimeout(() => {
-      void saveDraft(userId, draftKey, { title, rows }).catch(() => {});
+      draftTimerRef.current = null;
+      if (submittedRef.current || submittingRef.current) return;
+      pendingDraftSaveRef.current = saveDraft(userId, draftKey, { title, rows }).catch(() => {});
     }, 300);
-    return () => window.clearTimeout(timer);
+    draftTimerRef.current = timer;
+    return () => {
+      window.clearTimeout(timer);
+      if (draftTimerRef.current === timer) {
+        draftTimerRef.current = null;
+      }
+    };
   }, [userId, isCoach, draftKey, title, rows]);
 
   useEffect(() => {
@@ -349,6 +434,101 @@ export const MenuEditorPage: React.FC = () => {
   );
   const validation = useMemo(() => validateMenuVersionInput(title, rows), [title, rows]);
 
+  const pastReferenceMenus = useMemo(() => {
+    const latestMap = new Map<string, (typeof dataset.menu_versions)[number]>();
+    for (const v of dataset.menu_versions) {
+      const prev = latestMap.get(v.menu_id);
+      if (!prev || v.version_no > prev.version_no) {
+        latestMap.set(v.menu_id, v);
+      }
+    }
+    return dataset.menus
+      .filter((m) => m.id !== menuId)
+      .map((m) => {
+        const ver = latestMap.get(m.id);
+        if (!ver) return null;
+        const verRows = ver.content?.rows ?? [];
+        const verMetrics = calculateMenuMetrics(verRows);
+        return {
+          menu: m,
+          version: ver,
+          title: ver.title,
+          rows: verRows,
+          totalDistanceM: verMetrics.totalDistanceM,
+          updatedAt: m.updated_at || ver.created_at,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .sort((a, b) => {
+        if (a.menu.is_archived !== b.menu.is_archived) {
+          return a.menu.is_archived ? 1 : -1;
+        }
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+  }, [dataset.menus, dataset.menu_versions, menuId]);
+
+  const allPastItems = useMemo(
+    () => collectPastMenuItems(dataset.menus, dataset.menu_versions, menuId),
+    [dataset.menus, dataset.menu_versions, menuId]
+  );
+
+  const pastItemCountByIntensity = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of allPastItems) {
+      map.set(item.row.intensity, (map.get(item.row.intensity) ?? 0) + 1);
+    }
+    return map;
+  }, [allPastItems]);
+
+  const filteredRefItems = useMemo(
+    () =>
+      filterPastMenuItems(allPastItems, {
+        intensity: referenceIntensityFilter,
+        search: referenceSearch,
+      }),
+    [allPastItems, referenceIntensityFilter, referenceSearch]
+  );
+
+  const filteredRefMenus = useMemo(() => {
+    const q = referenceSearch.trim().toLowerCase();
+    return pastReferenceMenus.filter((item) => {
+      if (
+        referenceIntensityFilter !== 'ALL' &&
+        !item.rows.some((r) => !r.is_group_header && r.intensity === referenceIntensityFilter)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      if (item.title.toLowerCase().includes(q)) return true;
+      return item.rows.some(
+        (r) =>
+          r.stroke.toLowerCase().includes(q) ||
+          r.block_type.toLowerCase().includes(q) ||
+          r.intensity.toLowerCase().includes(q) ||
+          r.instruction.toLowerCase().includes(q) ||
+          r.free_text.toLowerCase().includes(q)
+      );
+    });
+  }, [pastReferenceMenus, referenceIntensityFilter, referenceSearch]);
+
+  const activeRefMenu = useMemo(() => {
+    if (filteredRefMenus.length === 0) return null;
+    if (selectedRefMenuId) {
+      const found = filteredRefMenus.find((item) => item.menu.id === selectedRefMenuId);
+      if (found) return found;
+    }
+    return filteredRefMenus[0];
+  }, [filteredRefMenus, selectedRefMenuId]);
+
+  useEffect(() => {
+    if (viewMode !== 'edit' || !focusRowId) return;
+    const el = rowRefs.current[focusRowId];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    setFocusRowId(null);
+  }, [viewMode, focusRowId]);
+
   if (!isCoach) {
     return (
       <div className="rounded-3xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-6 text-sm text-[var(--status-danger-text)]">
@@ -356,6 +536,54 @@ export const MenuEditorPage: React.FC = () => {
       </div>
     );
   }
+
+  const toggleRefItemKey = (key: string) => {
+    setSelectedRefItemKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const addSingleReferenceItem = (sourceRow: MenuItemRow) => {
+    if (rows.length >= MAX_MENU_ROWS) {
+      setRefCopyNotice(`最大行数（${MAX_MENU_ROWS}行）に達しているため追加できません。`);
+      return;
+    }
+    const cloned = cloneMenuItemForReuse(sourceRow);
+    isDirtyRef.current = true;
+    setRows((prev) => [...prev, cloned]);
+    setRefCopyNotice(
+      `「${sourceRow.distance_m}m × ${sourceRow.reps}t × ${sourceRow.sets}s (${sourceRow.intensity})」を現在のメニューに追加しました（元メニューは変更されません）。`
+    );
+  };
+
+  const addSelectedReferenceItems = (candidatePool = allPastItems) => {
+    const remaining = MAX_MENU_ROWS - rows.length;
+    if (remaining <= 0) {
+      setRefCopyNotice(`最大行数（${MAX_MENU_ROWS}行）に達しているため追加できません。`);
+      return;
+    }
+    const selectedSet = new Set(selectedRefItemKeys);
+    const chosen = candidatePool.filter((item) => selectedSet.has(item.key));
+    if (chosen.length === 0) return;
+
+    const cloned = chosen.slice(0, remaining).map((item) => cloneMenuItemForReuse(item.row));
+    isDirtyRef.current = true;
+    setRows((prev) => [...prev, ...cloned]);
+    setSelectedRefItemKeys((prev) => prev.filter((k) => !chosen.some((c) => c.key === k)));
+    setRefCopyNotice(
+      `選択した${cloned.length}項目を現在のメニューに追加しました（元メニューは変更されません）。`
+    );
+  };
+
+  const openFullReferenceForIntensity = (intensity: string) => {
+    setReferenceIntensityFilter(intensity);
+    setReferenceTab('items');
+    setShowReferencePanel(true);
+    setRefCopyNotice(null);
+    window.setTimeout(() => {
+      referencePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
 
   const updateRow = (idx: number, patch: Partial<MenuItemRow>) => {
     isDirtyRef.current = true;
@@ -422,8 +650,15 @@ export const MenuEditorPage: React.FC = () => {
     }
 
     submittingRef.current = true;
+    submittedRef.current = true;
+    isDirtyRef.current = false;
+    if (draftTimerRef.current != null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
     setSubmitting(true);
     try {
+      await pendingDraftSaveRef.current;
       if (isRevisionMode && menuId) {
         await reviseMenu({
           menuId,
@@ -431,8 +666,6 @@ export const MenuEditorPage: React.FC = () => {
           rows: preparedRows,
           shareAfter,
         });
-        submittedRef.current = true;
-        isDirtyRef.current = false;
         if (userId) await deleteDraft(userId, draftKey);
         navigate(`/menus/${menuId}`, {
           state: { saveNotice: 'メニューの変更を保存しました。' },
@@ -443,14 +676,14 @@ export const MenuEditorPage: React.FC = () => {
           rows: preparedRows,
           shareNow: shareAfter,
         });
-        submittedRef.current = true;
-        isDirtyRef.current = false;
         if (userId) await deleteDraft(userId, draftKey);
         navigate(`/menus/${newId}`, {
           state: { saveNotice: '練習メニューを保存しました。' },
         });
       }
     } catch (err) {
+      submittedRef.current = false;
+      isDirtyRef.current = true;
       setSubmitError(err instanceof Error ? err.message : '保存に失敗しました。');
     } finally {
       submittingRef.current = false;
@@ -557,16 +790,417 @@ export const MenuEditorPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Menu Rows Builder */}
-      <section className="space-y-3">
-        {rows.map((row, index) => {
-          const rowDist = computeRowDistance(row);
-          const idBase = `menu-row-${row.id}`;
-          return (
-            <div
-              key={row.id}
-              className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3"
+      {/* Editor View Mode & Past Menu Reference Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label="メニュー表示切替"
+          className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'edit'}
+            onClick={() => setViewMode('edit')}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-semibold transition whitespace-nowrap ${
+              viewMode === 'edit'
+                ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Edit3 className="h-4 w-4 shrink-0" />
+            <span>編集</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'overview'}
+            onClick={() => setViewMode('overview')}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-semibold transition whitespace-nowrap ${
+              viewMode === 'overview'
+                ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <ListChecks className="h-4 w-4 shrink-0" />
+            <span>全体表示</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          aria-expanded={showReferencePanel}
+          onClick={() => {
+            setShowReferencePanel((prev) => !prev);
+            setRefCopyNotice(null);
+          }}
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs sm:text-sm font-semibold transition whitespace-nowrap ${
+            showReferencePanel
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'aquvia-btn-secondary'
+          }`}
+        >
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span>過去メニューを参考</span>
+          {pastReferenceMenus.length > 0 && (
+            <span className="font-mono-num text-[11px] opacity-80">
+              ({pastReferenceMenus.length})
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Past Menu Reference Panel (Read-Only, Intensity Filter & Individual Reuse) */}
+      {showReferencePanel && (
+        <section
+          ref={referencePanelRef}
+          className="aquvia-surface rounded-3xl border border-[var(--accent-border)] p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                過去メニューの参照（読み取り専用）
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                過去のメニューや強度ごとの練習項目を確認できます。使いたい項目だけ選んで追加でき、元データは変更されません。
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="過去メニュー参考を閉じる"
+              onClick={() => setShowReferencePanel(false)}
+              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-full px-3.5 text-xs whitespace-nowrap"
             >
+              <X className="h-4 w-4" />
+              <span>閉じる</span>
+            </button>
+          </div>
+
+          {allPastItems.length === 0 && pastReferenceMenus.length === 0 ? (
+            <div className="aquvia-surface-elevated rounded-2xl p-5 text-center text-xs sm:text-sm text-[var(--text-muted)]">
+              参照できる過去のメニューはまだありません。
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Sub-tabs: By Intensity/Item vs By Menu */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="過去メニュー参照方法"
+                  className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 gap-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={referenceTab === 'items'}
+                    onClick={() => setReferenceTab('items')}
+                    className={`inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-xs font-semibold transition whitespace-nowrap ${
+                      referenceTab === 'items'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    強度・項目から探す（{filteredRefItems.length}件）
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={referenceTab === 'menus'}
+                    onClick={() => setReferenceTab('menus')}
+                    className={`inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-xs font-semibold transition whitespace-nowrap ${
+                      referenceTab === 'menus'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    メニュー別に見る（{filteredRefMenus.length}件）
+                  </button>
+                </div>
+              </div>
+
+              {/* Intensity Filter Bar */}
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="強度で絞り込み">
+                <button
+                  type="button"
+                  onClick={() => setReferenceIntensityFilter('ALL')}
+                  className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 text-xs font-semibold transition whitespace-nowrap ${
+                    referenceIntensityFilter === 'ALL'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--accent-border)]'
+                  }`}
+                >
+                  すべて ({allPastItems.length})
+                </button>
+                {INTENSITY_LEVELS.map((lvl) => {
+                  const cnt = pastItemCountByIntensity.get(lvl) ?? 0;
+                  const active = referenceIntensityFilter === lvl;
+                  if (cnt === 0 && !active) return null;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setReferenceIntensityFilter(lvl)}
+                      className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 font-mono-num text-xs font-semibold transition whitespace-nowrap ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--accent-border)]'
+                      }`}
+                    >
+                      {lvl} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Keyword Search */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  id="past-menu-ref-search"
+                  type="search"
+                  value={referenceSearch}
+                  onChange={(e) => setReferenceSearch(e.target.value)}
+                  placeholder="タイトル・種目・距離・サークル・指示で検索"
+                  className="aquvia-input w-full rounded-2xl pl-10 pr-3.5 py-2 text-base sm:text-sm"
+                />
+              </div>
+
+              {refCopyNotice && (
+                <div className="rounded-2xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--status-success-text)]">
+                  {refCopyNotice}
+                </div>
+              )}
+
+              {referenceTab === 'items' ? (
+                filteredRefItems.length === 0 ? (
+                  <div className="aquvia-surface-elevated rounded-2xl p-4 text-center text-xs text-[var(--text-muted)]">
+                    条件に一致する過去の練習項目が見つかりません。
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {selectedRefItemKeys.length > 0 && (
+                      <div className="aquvia-surface-elevated flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-border)] px-3.5 py-2.5">
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          {selectedRefItemKeys.length}項目を選択中
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRefItemKeys([])}
+                            className="aquvia-btn-secondary min-h-[44px] rounded-full px-3.5 text-xs whitespace-nowrap"
+                          >
+                            選択解除
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addSelectedReferenceItems(allPastItems)}
+                            disabled={rows.length >= MAX_MENU_ROWS}
+                            className="aquvia-btn-pill inline-flex min-h-[44px] items-center gap-1.5 px-4 text-xs disabled:opacity-40 whitespace-nowrap"
+                          >
+                            <CopyPlus className="h-4 w-4 shrink-0" />
+                            <span>選択した{selectedRefItemKeys.length}項目を追加</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="max-h-96 overflow-y-auto space-y-2 pr-0.5">
+                      {filteredRefItems.map((item) => {
+                        const checked = selectedRefItemKeys.includes(item.key);
+                        const memoCombined = [item.row.instruction, item.row.free_text]
+                          .filter(Boolean)
+                          .join('\n');
+                        return (
+                          <div
+                            key={item.key}
+                            className={`rounded-2xl border p-3.5 space-y-2 transition ${
+                              checked
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <label className="flex min-h-[44px] flex-1 min-w-0 cursor-pointer items-start gap-2.5 select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleRefItemKey(item.key)}
+                                  className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--border-strong)] accent-[var(--accent)]"
+                                />
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 font-mono-num text-xs font-bold text-[var(--accent)]">
+                                      {item.row.intensity}
+                                    </span>
+                                    <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                                      {item.row.block_type}
+                                    </span>
+                                    <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
+                                      {item.row.distance_m}m × {item.row.reps}t × {item.row.sets}s
+                                    </span>
+                                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                                      {item.row.stroke}
+                                    </span>
+                                    <span className="font-mono-num text-xs font-bold text-[var(--accent)]">
+                                      ({formatDistanceM(item.distanceM)})
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono-num text-[11px] text-[var(--text-secondary)]">
+                                    {item.row.circle && <span>サークル {formatCircleInput(item.row.circle)}</span>}
+                                    {item.row.hr != null && String(item.row.hr).trim() !== '' && (
+                                      <span>HR {String(item.row.hr)}</span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-[var(--text-muted)] break-words [overflow-wrap:anywhere]">
+                                    参照元: {item.menuTitle}
+                                    {item.sectionHeading ? ` / ${item.sectionHeading}` : ''} ·{' '}
+                                    {formatIsoToJstDate(item.updatedAt)}
+                                  </div>
+                                </div>
+                              </label>
+
+                              <button
+                                type="button"
+                                onClick={() => addSingleReferenceItem(item.row)}
+                                disabled={rows.length >= MAX_MENU_ROWS}
+                                className="aquvia-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                <span>この項目を追加</span>
+                              </button>
+                            </div>
+
+                            {memoCombined && (
+                              <p className="text-xs leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere] border-t border-[var(--border-subtle)] pt-1.5">
+                                {memoCombined}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )
+              ) : filteredRefMenus.length === 0 ? (
+                <div className="aquvia-surface-elevated rounded-2xl p-4 text-center text-xs text-[var(--text-muted)]">
+                  条件に一致する過去メニューが見つかりません。
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                  <div className="lg:col-span-5 max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+                    {filteredRefMenus.map((item) => {
+                      const isSelected = activeRefMenu?.menu.id === item.menu.id;
+                      return (
+                        <button
+                          key={item.menu.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedRefMenuId(item.menu.id);
+                            setRefCopyNotice(null);
+                          }}
+                          className={`w-full min-h-[44px] rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                            isSelected
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent-border)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                              {item.title}
+                            </span>
+                            {item.menu.is_archived && (
+                              <span className="shrink-0 rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                                アーカイブ
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono-num text-[11px] text-[var(--text-muted)]">
+                            <span className="font-semibold text-[var(--accent)]">
+                              {formatDistanceM(item.totalDistanceM)}
+                            </span>
+                            <span>·</span>
+                            <span>{item.rows.length}行</span>
+                            <span>·</span>
+                            <span>{formatIsoToJstDate(item.updatedAt)}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeRefMenu && (
+                    <div className="lg:col-span-7 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                          参照プレビュー（必要な項目だけ「+ この項目を追加」で取り込めます）
+                        </span>
+                      </div>
+
+                      <div className="max-h-96 overflow-y-auto pr-0.5">
+                        <MenuOverviewList
+                          compactHeader
+                          title={activeRefMenu.title}
+                          rows={activeRefMenu.rows}
+                          onAddRow={(sourceRow) => addSingleReferenceItem(sourceRow)}
+                          addDisabled={rows.length >= MAX_MENU_ROWS}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Full Overview Mode OR Menu Rows Builder */}
+      {viewMode === 'overview' ? (
+        <section className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                メニュー全体表示（作成中の流れ）
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                項目の追加・変更・並べ替えが即時に反映されます。各行をタップすると編集位置へ移動します。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewMode('edit')}
+              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap"
+            >
+              <Edit3 className="h-4 w-4" />
+              <span>編集に戻る</span>
+            </button>
+          </div>
+
+          <MenuOverviewList
+            title={title || '（タイトル未入力）'}
+            rows={rows}
+            onSelectRow={(idx) => {
+              setFocusRowId(rows[idx]?.id ?? null);
+              setViewMode('edit');
+            }}
+          />
+        </section>
+      ) : (
+        <section className="space-y-3">
+          {rows.map((row, index) => {
+            const rowDist = computeRowDistance(row);
+            const idBase = `menu-row-${row.id}`;
+            const formattedCirclePreview = formatCircleInput(row.circle);
+            const showCirclePreview =
+              row.circle.trim() !== '' && formattedCirclePreview !== row.circle.trim();
+            return (
+              <div
+                key={row.id}
+                ref={(el) => {
+                  rowRefs.current[row.id] = el;
+                }}
+                className="aquvia-surface rounded-3xl p-4 sm:p-5 space-y-3"
+              >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="font-mono-num text-xs font-bold text-[var(--text-muted)]">
@@ -674,7 +1308,18 @@ export const MenuEditorPage: React.FC = () => {
                       <select
                         id={`${idBase}-intensity`}
                         value={row.intensity}
-                        onChange={(e) => updateRow(index, { intensity: e.target.value })}
+                        onChange={(e) => {
+                          const nextIntensity = e.target.value;
+                          updateRow(index, { intensity: nextIntensity });
+                          const hasMatchingPast =
+                            (pastItemCountByIntensity.get(nextIntensity) ?? 0) > 0;
+                          if (hasMatchingPast) {
+                            setInlineRefRowId(row.id);
+                            setReferenceIntensityFilter(nextIntensity);
+                          } else if (inlineRefRowId === row.id) {
+                            setInlineRefRowId(null);
+                          }
+                        }}
                         className="aquvia-input mt-1 w-full rounded-2xl px-2 text-base sm:text-sm"
                       >
                         {INTENSITY_LEVELS.map((lvl) => (
@@ -685,6 +1330,147 @@ export const MenuEditorPage: React.FC = () => {
                       </select>
                     </div>
                   </div>
+
+                  {/* Inline Intensity-Matched Past Item Discovery */}
+                  {(() => {
+                    const matchingPastItems = allPastItems.filter(
+                      (item) => item.row.intensity === row.intensity
+                    );
+                    if (matchingPastItems.length === 0) return null;
+                    const isInlineOpen = inlineRefRowId === row.id;
+                    const selectedInInline = matchingPastItems.filter((item) =>
+                      selectedRefItemKeys.includes(item.key)
+                    );
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            aria-expanded={isInlineOpen}
+                            onClick={() =>
+                              setInlineRefRowId((prev) => (prev === row.id ? null : row.id))
+                            }
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent)] transition hover:opacity-90 whitespace-nowrap"
+                          >
+                            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              過去の「{row.intensity}」項目を参考（{matchingPastItems.length}件）
+                            </span>
+                          </button>
+                          {isInlineOpen && (
+                            <button
+                              type="button"
+                              onClick={() => openFullReferenceForIntensity(row.intensity)}
+                              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-semibold whitespace-nowrap"
+                            >
+                              全{matchingPastItems.length}件を比較・検索
+                            </button>
+                          )}
+                        </div>
+
+                        {isInlineOpen && (
+                          <div className="aquvia-surface-elevated rounded-2xl border border-[var(--accent-border)] p-3 space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[var(--text-primary)]">
+                                過去の「{row.intensity}」練習項目（参考・選択追加可）
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setInlineRefRowId(null)}
+                                className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs whitespace-nowrap"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                <span>閉じる</span>
+                              </button>
+                            </div>
+
+                            {refCopyNotice && (
+                              <div className="rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2 text-xs font-semibold text-[var(--status-success-text)]">
+                                {refCopyNotice}
+                              </div>
+                            )}
+
+                            {selectedInInline.length > 0 && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 border border-[var(--border-subtle)]">
+                                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                                  {selectedInInline.length}項目を選択中
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => addSelectedReferenceItems(matchingPastItems)}
+                                  disabled={rows.length >= MAX_MENU_ROWS}
+                                  className="aquvia-btn-pill inline-flex min-h-[44px] items-center gap-1 px-3.5 text-xs disabled:opacity-40 whitespace-nowrap"
+                                >
+                                  <CopyPlus className="h-3.5 w-3.5" />
+                                  <span>選択した項目を追加</span>
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="max-h-64 overflow-y-auto space-y-1.5 pr-0.5">
+                              {matchingPastItems.slice(0, 6).map((item) => {
+                                const checked = selectedRefItemKeys.includes(item.key);
+                                const memoSummary = [item.row.instruction, item.row.free_text]
+                                  .filter(Boolean)
+                                  .join(' / ');
+                                return (
+                                  <div
+                                    key={item.key}
+                                    className={`rounded-xl border p-2.5 space-y-1.5 ${
+                                      checked
+                                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                                    }`}
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <label className="flex min-h-[44px] flex-1 min-w-0 cursor-pointer items-center gap-2 select-none">
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={() => toggleRefItemKey(item.key)}
+                                          className="h-4 w-4 shrink-0 rounded border-[var(--border-strong)] accent-[var(--accent)]"
+                                        />
+                                        <div className="min-w-0">
+                                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold text-[var(--text-primary)]">
+                                            <span className="font-mono-num">
+                                              {item.row.distance_m}m × {item.row.reps}t × {item.row.sets}s
+                                            </span>
+                                            <span>{item.row.stroke}</span>
+                                            {item.row.circle && (
+                                              <span className="font-mono-num text-[var(--text-secondary)]">
+                                                サークル {formatCircleInput(item.row.circle)}
+                                              </span>
+                                            )}
+                                            <span className="font-mono-num text-[var(--accent)]">
+                                              {item.row.intensity}
+                                            </span>
+                                          </div>
+                                          <div className="truncate text-[11px] text-[var(--text-muted)]">
+                                            {item.menuTitle}
+                                            {memoSummary ? ` · ${memoSummary}` : ''}
+                                          </div>
+                                        </div>
+                                      </label>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => addSingleReferenceItem(item.row)}
+                                        disabled={rows.length >= MAX_MENU_ROWS}
+                                        className="aquvia-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
+                                      >
+                                        <Plus className="h-3.5 w-3.5" />
+                                        <span>この項目を追加</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <PresetOrNumericField
@@ -724,12 +1510,19 @@ export const MenuEditorPage: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="min-w-0">
-                      <label
-                        htmlFor={`${idBase}-circle`}
-                        className="block text-[11px] font-semibold text-[var(--text-muted)]"
-                      >
-                        サークル
-                      </label>
+                      <div className="flex flex-wrap items-baseline justify-between gap-1">
+                        <label
+                          htmlFor={`${idBase}-circle`}
+                          className="block text-[11px] font-semibold text-[var(--text-muted)]"
+                        >
+                          サークル
+                        </label>
+                        {showCirclePreview && (
+                          <span className="font-mono-num text-[11px] font-bold text-[var(--accent)]">
+                            → {formattedCirclePreview}
+                          </span>
+                        )}
+                      </div>
                       <input
                         id={`${idBase}-circle`}
                         type="text"
@@ -741,7 +1534,7 @@ export const MenuEditorPage: React.FC = () => {
                             updateRow(index, { circle: formatted });
                           }
                         }}
-                        placeholder="1:30"
+                        placeholder="例: 1:30 / 130"
                         className="aquvia-input mt-1 w-full rounded-2xl px-2.5 font-mono-num text-base sm:text-sm"
                       />
                     </div>
@@ -784,17 +1577,17 @@ export const MenuEditorPage: React.FC = () => {
                     htmlFor={`${idBase}-instruction`}
                     className="block text-[11px] font-semibold text-[var(--text-muted)]"
                   >
-                    {row.is_group_header ? 'ブロック見出し' : '詳細指示（複数行可）'}
+                    {row.is_group_header ? 'ブロック見出し（改行可）' : '詳細指示（複数行・改行可）'}
                   </label>
-                  <textarea
+                  <AutoResizeTextarea
                     id={`${idBase}-instruction`}
-                    rows={2}
                     value={row.instruction}
-                    onChange={(e) => updateRow(index, { instruction: e.target.value })}
+                    onChange={(nextVal) => updateRow(index, { instruction: nextVal })}
                     placeholder={
-                      row.is_group_header ? '例: Main Set' : '例: 後半ビルドアップ'
+                      row.is_group_header
+                        ? '例: Main Set\n（集中してリズム良く）'
+                        : '例: 後半ビルドアップ\n・ラスト25mはフォーム意識'
                     }
-                    className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-base sm:text-sm resize-y min-h-[48px]"
                   />
                 </div>
                 <div className="min-w-0">
@@ -802,15 +1595,13 @@ export const MenuEditorPage: React.FC = () => {
                     htmlFor={`${idBase}-free-text`}
                     className="block text-[11px] font-semibold text-[var(--text-muted)]"
                   >
-                    メモ（複数行可）
+                    メモ（複数行・改行可）
                   </label>
-                  <textarea
+                  <AutoResizeTextarea
                     id={`${idBase}-free-text`}
-                    rows={2}
                     value={row.free_text}
-                    onChange={(e) => updateRow(index, { free_text: e.target.value })}
-                    placeholder="補足メモ（任意）"
-                    className="aquvia-input mt-1 w-full rounded-2xl px-3 py-2 text-base sm:text-sm resize-y min-h-[48px]"
+                    onChange={(nextVal) => updateRow(index, { free_text: nextVal })}
+                    placeholder={'補足メモ（任意）\n例: パドル使用可 / 水分補給あり'}
                   />
                 </div>
               </div>
@@ -828,6 +1619,7 @@ export const MenuEditorPage: React.FC = () => {
           <span>メニュー行を追加</span>
         </button>
       </section>
+      )}
 
       {/* Bottom Save Bar */}
       <section className="aquvia-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl p-4 sm:p-5">

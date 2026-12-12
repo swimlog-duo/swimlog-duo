@@ -128,21 +128,47 @@ describe('swimCalculations', () => {
     expect(formatTimeMs(31450)).toBe('31.45');
   });
 
-  it('auto-formats circle strings (800, 130, 90, colon inputs) without corrupting non-numeric text', () => {
+  it('auto-formats circle strings (30, 45, 90, 100, 130, 145, 200, 230, 700, rollover, colon) safely', () => {
     expect(formatCircleInput('')).toBe('');
     expect(formatCircleInput('   ')).toBe('');
-    expect(formatCircleInput('800')).toBe('8:00');
-    expect(formatCircleInput('130')).toBe('1:30');
-    expect(formatCircleInput('90')).toBe('1:30');
-    expect(formatCircleInput('60')).toBe('1:00');
+    expect(formatCircleInput('30')).toBe('0:30');
     expect(formatCircleInput('45')).toBe('0:45');
     expect(formatCircleInput('5')).toBe('0:05');
+    expect(formatCircleInput('60')).toBe('1:00');
+    expect(formatCircleInput('90')).toBe('1:30');
+    expect(formatCircleInput('100')).toBe('1:00');
+    expect(formatCircleInput('130')).toBe('1:30');
+    expect(formatCircleInput('145')).toBe('1:45');
+    expect(formatCircleInput('200')).toBe('2:00');
+    expect(formatCircleInput('230')).toBe('2:30');
+    expect(formatCircleInput('700')).toBe('7:00');
+    expect(formatCircleInput('800')).toBe('8:00');
     expect(formatCircleInput('1000')).toBe('10:00');
+    expect(formatCircleInput('175')).toBe('2:15');
+    expect(formatCircleInput('1:75')).toBe('2:15');
+    expect(formatCircleInput('0:90')).toBe('1:30');
     expect(formatCircleInput('８００')).toBe('8:00');
+    expect(formatCircleInput('１：３０')).toBe('1:30');
     expect(formatCircleInput('1:30')).toBe('1:30');
     expect(formatCircleInput('0:45')).toBe('0:45');
     expect(formatCircleInput(' 1:05 ')).toBe('1:05');
     expect(formatCircleInput('REST 30s')).toBe('REST 30s');
+    expect(formatCircleInput('-30')).toBe('-30');
+    expect(formatCircleInput('abc')).toBe('abc');
+    expect(formatCircleInput('1234567')).toBe('1234567');
+    expect(formatCircleInput('1:30 / 1:45')).toBe('1:30 / 1:45');
+  });
+
+  it('preserves multiline newlines in menu row instruction and free_text validation', () => {
+    const multilineRow = makeRow({
+      id: 'multiline_1',
+      instruction: '1本目リラックス\n2本目ビルドアップ\n3本目マックス',
+      free_text: 'フィン着用可\n休憩30秒',
+    });
+    const res = validateMenuVersionInput('改行保持メニュー', [multilineRow]);
+    expect(res.valid).toBe(true);
+    expect(multilineRow.instruction.split('\n')).toHaveLength(3);
+    expect(multilineRow.free_text.split('\n')).toHaveLength(2);
   });
 
   it('computes circle interval accurately and formats duration labels without 75s/100m fallback', () => {

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Archive, CheckCircle2, Edit3, Eye, EyeOff, Printer } from 'lucide-react';
+import { Archive, CheckCircle2, Edit3, Eye, EyeOff, FileText, ListChecks, Printer } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSwimData } from '../../hooks/useSwimData';
 import { getRecordSyncState } from '../../lib/outboxOverlay';
@@ -15,26 +15,31 @@ import {
   formatDistanceM,
 } from '../../utils/swimCalculations';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
+import { MenuOverviewList } from './MenuOverviewList';
 
 
-function CollapsibleText({ text }: { text: string }) {
+function CollapsibleText({ text, forceExpand = false }: { text: string; forceExpand?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   if (!text) return null;
-  const isLong = text.length > 50 || text.includes("\n");
-  if (!isLong) {
+  const isLong = text.length > 50 || text.includes('\n');
+  if (!isLong || forceExpand) {
     return <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</span>;
   }
   return (
     <div className="space-y-1">
-      <div className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${!expanded ? "line-clamp-2" : ""}`}>
+      <div
+        className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] print:!block print:!line-clamp-none print:!overflow-visible ${
+          !expanded ? 'line-clamp-2' : ''
+        }`}
+      >
         {text}
       </div>
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="no-print text-[11px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1"
+        className="no-print text-[11px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1 min-h-[44px] min-w-[44px] py-1"
       >
-        {expanded ? "閉じる" : "続きを読む"}
+        {expanded ? '閉じる' : '続きを読む'}
       </button>
     </div>
   );
@@ -66,6 +71,8 @@ export const MenuDetailPrintPage: React.FC = () => {
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [viewMode, setViewMode] = useState<'detail' | 'overview'>('detail');
+  const [pdfCapturing, setPdfCapturing] = useState(false);
 
   const activeVersion = versions[0] ?? null;
 
@@ -137,13 +144,50 @@ export const MenuDetailPrintPage: React.FC = () => {
 
       {/* Control Toolbar (Hidden in Print) */}
       <div className="no-print aquvia-surface flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
-        {menu.is_archived ? (
-          <span className="aquvia-surface-elevated rounded-full px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-            アーカイブ済み
-          </span>
-        ) : (
-          <span className="sr-only">メニュー操作</span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {menu.is_archived ? (
+            <span className="aquvia-surface-elevated rounded-full px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+              アーカイブ済み
+            </span>
+          ) : (
+            <span className="sr-only">メニュー操作</span>
+          )}
+
+          <div
+            role="tablist"
+            aria-label="メニュー詳細表示切替"
+            className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 gap-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'detail'}
+              onClick={() => setViewMode('detail')}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition whitespace-nowrap ${
+                viewMode === 'detail'
+                  ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <FileText className="h-4 w-4 shrink-0" />
+              <span>詳細表示</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'overview'}
+              onClick={() => setViewMode('overview')}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition whitespace-nowrap ${
+                viewMode === 'overview'
+                  ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <ListChecks className="h-4 w-4 shrink-0" />
+              <span>全体表示</span>
+            </button>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           <button
@@ -151,7 +195,11 @@ export const MenuDetailPrintPage: React.FC = () => {
             onClick={async () => {
               const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
               if (isIOS) {
+                setPdfCapturing(true);
                 try {
+                  await new Promise<void>((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+                  );
                   const element = document.getElementById(`menu-print-sheet-${menu.id}`);
                   if (!element) {
                     window.print();
@@ -195,6 +243,8 @@ export const MenuDetailPrintPage: React.FC = () => {
                 } catch (err) {
                   console.error("PDF generation failed, falling back to window.print()", err);
                   window.print();
+                } finally {
+                  setPdfCapturing(false);
                 }
               } else {
                 window.print();
@@ -281,8 +331,39 @@ export const MenuDetailPrintPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Full Overview Mode (Coach & Athlete, Hidden in Print/PDF Capture) */}
+      {viewMode === 'overview' && !pdfCapturing && (
+        <section className="no-print aquvia-surface rounded-3xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+                {activeVersion.title}
+              </h1>
+              <p className="text-xs text-[var(--text-muted)]">
+                作成日 {formatIsoToJstDate(activeVersion.created_at)} · 全構成一覧
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewMode('detail')}
+              className="aquvia-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap"
+            >
+              <FileText className="h-4 w-4" />
+              <span>詳細シートへ</span>
+            </button>
+          </div>
+
+          <MenuOverviewList rows={rows} />
+        </section>
+      )}
+
       {/* Poolside / Print-ready Single-Screen Menu Sheet */}
-      <article id={`menu-print-sheet-${menu.id}`} className="aquvia-surface rounded-3xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none">
+      <article
+        id={`menu-print-sheet-${menu.id}`}
+        className={`${
+          viewMode === 'overview' && !pdfCapturing ? 'hidden print:block' : ''
+        } aquvia-surface rounded-3xl p-5 sm:p-6 space-y-5 print:border-slate-300 print:shadow-none`}
+      >
         <header className="border-b border-[var(--border-subtle)] pb-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
@@ -322,21 +403,21 @@ export const MenuDetailPrintPage: React.FC = () => {
           </div>
         </header>
 
-        {/* Mobile Readable Card List (< 768px, hidden in print) */}
-        <div className="md:hidden print:hidden space-y-2.5">
+        {/* Mobile Readable Card List (< 768px, hidden in print & PDF capture) */}
+        <div className={`${pdfCapturing ? 'hidden' : 'md:hidden print:hidden'} space-y-2.5`}>
           {rows.map((row) => {
             if (row.is_group_header) {
               return (
                 <div
                   key={row.id}
-                  className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)]"
+                  className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                 >
                   {row.instruction || row.free_text || 'セクション'}
                 </div>
               );
             }
             const rowDist = computeRowDistance(row);
-            const memo = [row.instruction, row.free_text].filter(Boolean).join(' / ');
+            const memo = [row.instruction, row.free_text].filter(Boolean).join('\n');
             return (
               <div
                 key={row.id}
@@ -365,7 +446,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                 )}
                 {memo && (
                   <div className="text-xs text-[var(--text-secondary)]">
-                    <CollapsibleText text={memo} />
+                    <CollapsibleText text={memo} forceExpand={pdfCapturing} />
                   </div>
                 )}
               </div>
@@ -374,7 +455,7 @@ export const MenuDetailPrintPage: React.FC = () => {
         </div>
 
         {/* Desktop & Print Table */}
-        <div className="hidden md:block print:block overflow-x-auto">
+        <div className={`${pdfCapturing ? 'block' : 'hidden md:block print:block'} overflow-x-auto`}>
           <table className="w-full text-left text-sm border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-strong)] text-xs font-semibold text-[var(--text-muted)]">
@@ -397,7 +478,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                     >
                       <td
                         colSpan={7}
-                        className="py-2 px-2 text-xs font-bold text-[var(--text-primary)]"
+                        className="py-2 px-2 text-xs font-bold text-[var(--text-primary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                       >
                         {row.instruction || row.free_text || 'セクション'}
                       </td>
@@ -405,6 +486,7 @@ export const MenuDetailPrintPage: React.FC = () => {
                   );
                 }
                 const rowDist = computeRowDistance(row);
+                const memoCombined = [row.instruction, row.free_text].filter(Boolean).join('\n');
                 return (
                   <tr key={row.id} className="print-break-avoid">
                     <td className="py-2.5 pr-3 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap">
@@ -426,10 +508,10 @@ export const MenuDetailPrintPage: React.FC = () => {
                       {formatDistanceM(rowDist)}
                     </td>
                     <td className="py-2.5 pl-3 text-xs text-[var(--text-secondary)]">
-                      {([row.instruction, row.free_text].filter(Boolean).join(' / ')) ? (
-                        <CollapsibleText text={[row.instruction, row.free_text].filter(Boolean).join(' / ')} />
+                      {memoCombined ? (
+                        <CollapsibleText text={memoCombined} forceExpand={pdfCapturing} />
                       ) : (
-                        "—"
+                        '—'
                       )}
                     </td>
                   </tr>

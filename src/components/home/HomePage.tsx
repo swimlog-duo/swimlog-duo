@@ -28,11 +28,9 @@ import {
   formatTimeMs,
 } from '../../utils/swimCalculations';
 import {
-  computeTodayPracticeProgress,
   formatCompetitionGoalNote,
   getLatestAthleteComment,
 } from '../../utils/homeInsights';
-import { ProgressRing } from '../common/ProgressRing';
 import { SyncStatusBadge } from '../sync/SyncStatusBadge';
 
 export const HomePage: React.FC = () => {
@@ -83,36 +81,48 @@ export const HomePage: React.FC = () => {
     [activeEntries, commentedEntryIdSet]
   );
 
-  const weeklyStats = useMemo(() => {
+  const weeklyDistanceM = useMemo(() => {
     const weekAgo = shiftDateDays(todayJst, -6);
-
     const recentDayIds = new Set(
       activeDays.filter((d) => d.practice_date >= weekAgo).map((d) => d.id)
     );
     let weekDistance = 0;
-    let weekSessions = 0;
 
     for (const entry of activeEntries) {
       if (!recentDayIds.has(entry.day_id)) continue;
-      weekSessions += 1;
       const ver = versionById.get(entry.menu_version_id);
       if (ver) {
         weekDistance += calculateMenuMetrics(ver.content?.rows ?? []).totalDistanceM;
       }
     }
-    const todayDay = activeDays.find((d) => d.practice_date === todayJst) ?? null;
-    return { weekDistance, weekSessions, recentDayCount: recentDayIds.size, todayDay };
+    return weekDistance;
   }, [activeDays, activeEntries, versionById, todayJst]);
 
-  const todayProgress = useMemo(
-    () => computeTodayPracticeProgress(dataset, todayJst),
-    [dataset, todayJst]
+  const hasLoggedToday = useMemo(
+    () => activeDays.some((d) => d.practice_date === todayJst),
+    [activeDays, todayJst]
   );
 
   const sharedMenus = useMemo(
-    () => dataset.menus.filter((m) => m.is_shared && !m.is_archived),
+    () =>
+      dataset.menus
+        .filter((m) => m.is_shared && !m.is_archived)
+        .sort((a, b) =>
+          (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || '')
+        ),
     [dataset.menus]
   );
+
+  const displayedMenus = useMemo(() => {
+    const base = isCoach
+      ? dataset.menus
+          .filter((m) => !m.is_archived)
+          .sort((a, b) =>
+            (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || '')
+          )
+      : sharedMenus;
+    return base.slice(0, 5);
+  }, [isCoach, dataset.menus, sharedMenus]);
 
   const nextCompetition = useMemo(() => {
     const activeComps = competitions
@@ -195,7 +205,7 @@ export const HomePage: React.FC = () => {
                 <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-xl leading-relaxed">
                   {isCoach
                     ? '作成したメニューの配信状態管理や、選手ごとのタイム・感想に対するコーチングフィードバックを素早く行えます。'
-                    : weeklyStats.todayDay
+                    : hasLoggedToday
                     ? `本日（${formatYmdWithWeekdayJst(todayJst)}）の練習記録が登録されています。引き続きタイムや感想を詳しく残しましょう。`
                     : '共有されたトレーニングメニューを確認し、日々の泳距離やラップタイム、コンディションを正確に記録しましょう。'}
                 </p>
@@ -203,126 +213,66 @@ export const HomePage: React.FC = () => {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-3 shrink-0">
+          <div className="flex flex-wrap gap-2.5 shrink-0">
             {isCoach ? (
-              <Link
-                to="/menus/new"
-                className="aquvia-btn-pill inline-flex items-center justify-center gap-2 px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4" />
-                <span>新しいメニューを作成</span>
-              </Link>
+              <>
+                <Link
+                  to="/menus/new"
+                  className="aquvia-btn-pill inline-flex min-h-[44px] items-center justify-center gap-2 px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>新しいメニューを作成</span>
+                </Link>
+                <Link
+                  to="/menus"
+                  className="aquvia-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm whitespace-nowrap"
+                >
+                  <span>メニュー管理</span>
+                </Link>
+              </>
             ) : (
-              <Link
-                to="/logs/new"
-                className="aquvia-btn-pill inline-flex items-center justify-center gap-2 px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4" />
-                <span>練習を記録する</span>
-              </Link>
+              <>
+                <Link
+                  to="/logs/new"
+                  className="aquvia-btn-pill inline-flex min-h-[44px] items-center justify-center gap-2 px-6 py-3 text-sm shadow-sm active:scale-[0.98] whitespace-nowrap"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>練習を記録する</span>
+                </Link>
+                <Link
+                  to="/menus"
+                  className="aquvia-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm whitespace-nowrap"
+                >
+                  <span>共有メニュー</span>
+                </Link>
+              </>
             )}
           </div>
         </div>
       </section>
 
-      {/* Today's Practice Progress Card (Mockup 3 Ring Card — 100% Real Data) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
-            今日の練習
-          </h2>
-          <span className="font-mono-num text-xs text-[var(--text-muted)]">
-            {formatYmdWithWeekdayJst(todayJst)}
-          </span>
-        </div>
-
-        <div className="aquvia-surface aquvia-flow-surface rounded-3xl p-5 sm:p-6">
-          <div className="relative z-10 flex items-center justify-between gap-5">
-            <div className="min-w-0 space-y-2">
-              {todayProgress.hasLoggedToday ? (
-                <>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
-                    {todayProgress.remainingDistanceM > 0
-                      ? '目標達成まであと'
-                      : '本日の目標を達成'}
-                  </p>
-                  <div className="font-mono-num text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)] leading-none">
-                    {todayProgress.remainingDistanceM > 0
-                      ? formatDistanceM(todayProgress.remainingDistanceM)
-                      : formatDistanceM(todayProgress.actualDistanceM)}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs font-mono-num text-[var(--text-secondary)]">
-                    <span>
-                      現在{' '}
-                      <strong className="text-[var(--text-primary)]">
-                        {todayProgress.actualDistanceM.toLocaleString()} m
-                      </strong>
-                    </span>
-                    <span className="text-[var(--border-strong)]" aria-hidden="true">
-                      |
-                    </span>
-                    <span>
-                      目標{' '}
-                      <strong className="text-[var(--text-primary)]">
-                        {todayProgress.plannedDistanceM.toLocaleString()} m
-                      </strong>
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
-                    本日の記録状況
-                  </p>
-                  <div className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                    本日の練習記録はまだありません
-                  </div>
-                  <p className="font-mono-num text-xs text-[var(--text-muted)]">
-                    現在 0 m · {todayProgress.todayEntryCount}メニュー実施
-                  </p>
-                </>
-              )}
-            </div>
-
-            <ProgressRing
-              percent={todayProgress.completionPercent}
-              size={96}
-              strokeWidth={9}
-              label={`今日の練習達成率 ${todayProgress.completionPercent}%`}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Metrics Grid */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-1.5 min-w-0">
+      {/* Metrics Grid (Focused Summary: Weekly Volume, Shared/Comments, Next Competition) */}
+      <section className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+        <Link
+          to="/analytics"
+          className="aquvia-surface min-w-0 rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)] space-y-1.5 block min-h-[44px]"
+        >
           <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
             <span className="truncate">直近7日の総距離</span>
             <Activity className="h-4 w-4 shrink-0 text-[var(--accent)]" />
           </div>
           <div className="font-mono-num text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
-            {formatDistanceM(weeklyStats.weekDistance)}
+            {formatDistanceM(weeklyDistanceM)}
           </div>
           <p className="text-[11px] text-[var(--text-muted)] leading-snug">
             過去7日間のトレーニング総量
           </p>
-        </div>
+        </Link>
 
-        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
-            <span className="truncate">直近7日の練習</span>
-            <Calendar className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-          </div>
-          <div className="font-mono-num text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
-            {weeklyStats.recentDayCount}日 / {weeklyStats.weekSessions}回
-          </div>
-          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-            継続したトレーニング回数
-          </p>
-        </div>
-
-        <div className="aquvia-surface rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent-border)] space-y-1.5 min-w-0">
+        <Link
+          to={isCoach ? '/logs' : '/menus'}
+          className="aquvia-surface min-w-0 rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)] space-y-1.5 block min-h-[44px]"
+        >
           <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
             <span className="truncate">{isCoach ? '共有中 / 未コメント' : '共有中メニュー'}</span>
             <ClipboardList className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -335,11 +285,11 @@ export const HomePage: React.FC = () => {
               ? `未コメントの練習記録: ${uncommentedEntryCount}件`
               : '配信中の練習メニュー'}
           </p>
-        </div>
+        </Link>
 
         <Link
           to="/settings"
-          className="aquvia-surface min-w-0 rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)] space-y-1.5 block min-h-[44px]"
+          className="aquvia-surface col-span-2 sm:col-span-1 min-w-0 rounded-2xl p-4 sm:p-5 transition hover:border-[var(--accent)] space-y-1.5 block min-h-[44px]"
         >
           <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">
             <span className="truncate">次の大会まで</span>
@@ -408,7 +358,7 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          {(isCoach ? dataset.menus.filter((m) => !m.is_archived) : sharedMenus).length === 0 ? (
+          {displayedMenus.length === 0 ? (
             <div className="aquvia-surface-elevated rounded-2xl py-8 px-4 text-center text-sm text-[var(--text-muted)]">
               {isCoach
                 ? 'まだメニューがありません。「新しいメニューを作成」から登録できます。'
@@ -416,45 +366,85 @@ export const HomePage: React.FC = () => {
             </div>
           ) : (
             <div className="divide-y divide-[var(--border-subtle)]">
-              {(isCoach ? dataset.menus.filter((m) => !m.is_archived) : sharedMenus)
-                .slice(0, 5)
-                .map((menu) => {
-                  const ver = latestVersionByMenu.get(menu.id);
-                  const metrics = calculateMenuMetrics(ver?.content?.rows ?? []);
-                  const statusLabel = formatMenuStatusLabel(
-                    deriveMenuStatus(menu, dataset.menu_status_history)
-                  );
-                  const syncStatus = getRecordSyncState(
-                    outbox,
-                    ver ? [menu.id, ver.id] : [menu.id]
-                  );
+              {displayedMenus.map((menu) => {
+                const ver = latestVersionByMenu.get(menu.id);
+                const metrics = calculateMenuMetrics(ver?.content?.rows ?? []);
+                const statusLabel = formatMenuStatusLabel(
+                  deriveMenuStatus(menu, dataset.menu_status_history)
+                );
+                const syncStatus = getRecordSyncState(
+                  outbox,
+                  ver ? [menu.id, ver.id] : [menu.id]
+                );
+
+                if (!isCoach && ver) {
                   return (
-                    <Link
+                    <div
                       key={menu.id}
-                      to={`/menus/${menu.id}`}
-                      className="flex min-h-[64px] items-center justify-between gap-3 py-3.5 transition hover:bg-[var(--bg-elevated)] rounded-xl px-3 -mx-3"
+                      className="flex min-h-[64px] items-center justify-between gap-2 py-2.5"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-bold text-[var(--text-primary)]">
-                            {ver?.title ?? '名称未設定メニュー'}
-                          </span>
-                          {syncStatus.state !== 'synced' && (
-                            <SyncStatusBadge state={syncStatus.state} compact />
-                          )}
+                      <Link
+                        to={`/menus/${menu.id}`}
+                        className="flex min-h-[44px] flex-1 min-w-0 items-center justify-between gap-2 rounded-xl px-2 -ml-2 transition hover:bg-[var(--bg-elevated)]"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-sm font-bold text-[var(--text-primary)]">
+                              {ver.title ?? '名称未設定メニュー'}
+                            </span>
+                            {syncStatus.state !== 'synced' && (
+                              <SyncStatusBadge state={syncStatus.state} compact />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono-num">
+                            <span className="font-semibold text-[var(--accent)]">
+                              {formatDistanceM(metrics.totalDistanceM)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{metrics.executableRowCount}項目</span>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono-num">
-                          <span className="font-semibold text-[var(--accent)]">
-                            {formatDistanceM(metrics.totalDistanceM)}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{statusLabel}</span>
-                        </div>
-                      </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                    </Link>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                      </Link>
+                      <Link
+                        to={`/logs/new?versionId=${ver.id}`}
+                        className="aquvia-btn-secondary inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3.5 text-xs font-semibold whitespace-nowrap"
+                      >
+                        記録する
+                      </Link>
+                    </div>
                   );
-                })}
+                }
+
+                return (
+                  <Link
+                    key={menu.id}
+                    to={`/menus/${menu.id}`}
+                    className="flex min-h-[64px] items-center justify-between gap-3 py-3.5 transition hover:bg-[var(--bg-elevated)] rounded-xl px-3 -mx-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-bold text-[var(--text-primary)]">
+                          {ver?.title ?? '名称未設定メニュー'}
+                        </span>
+                        {syncStatus.state !== 'synced' && (
+                          <SyncStatusBadge state={syncStatus.state} compact />
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono-num">
+                        <span className="font-semibold text-[var(--accent)]">
+                          {formatDistanceM(metrics.totalDistanceM)}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{metrics.executableRowCount}項目</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{statusLabel}</span>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
@@ -466,9 +456,16 @@ export const HomePage: React.FC = () => {
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Activity className="h-5 w-5" />
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
-                最近の練習記録
-              </h2>
+              <div className="min-w-0 flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
+                  最近の練習記録
+                </h2>
+                {isCoach && uncommentedEntryCount > 0 && (
+                  <span className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-text)] whitespace-nowrap">
+                    未コメント {uncommentedEntryCount}件
+                  </span>
+                )}
+              </div>
             </div>
             <Link
               to="/logs"
@@ -597,14 +594,33 @@ export const HomePage: React.FC = () => {
               {recentComments.map((c) => {
                 const entry = activeEntries.find((e) => e.id === c.entry_id);
                 const ver = entry ? versionById.get(entry.menu_version_id) : undefined;
-                return (
-                  <div key={c.id} className="py-3 text-sm space-y-1">
-                    <div className="text-xs text-[var(--text-muted)] font-mono-num">
-                      {ver?.title ?? '練習記録'} · {formatIsoToJstDate(c.created_at)}
+                const inner = (
+                  <>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="text-xs text-[var(--text-muted)] font-mono-num">
+                        {ver?.title ?? '練習記録'} · {formatIsoToJstDate(c.created_at)}
+                      </div>
+                      <p className="text-[var(--text-primary)] font-medium whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                        {c.body}
+                      </p>
                     </div>
-                    <p className="text-[var(--text-primary)] font-medium break-words [overflow-wrap:anywhere]">
-                      {c.body}
-                    </p>
+                    {entry && <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />}
+                  </>
+                );
+                if (entry) {
+                  return (
+                    <Link
+                      key={c.id}
+                      to={`/logs/day/${entry.day_id}`}
+                      className="flex min-h-[52px] items-center justify-between gap-3 py-3 text-sm rounded-xl px-3 -mx-3 transition hover:bg-[var(--bg-elevated)]"
+                    >
+                      {inner}
+                    </Link>
+                  );
+                }
+                return (
+                  <div key={c.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                    {inner}
                   </div>
                 );
               })}

@@ -1282,7 +1282,7 @@ export const PracticeLogEditorPage: React.FC = () => {
               return (
                 <div
                   key={row.id}
-                  className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)]"
+                  className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                 >
                   {row.instruction || row.free_text || 'セクション'}
                 </div>
@@ -1366,9 +1366,12 @@ export const PracticeLogEditorPage: React.FC = () => {
                 {isExpanded && (
                   <div className="space-y-4 border-t border-[var(--border-subtle)] pt-3">
                     {(row.instruction || row.free_text) && (
-                      <p className="text-xs text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
-                        指示: {[row.instruction, row.free_text].filter(Boolean).join(' / ')}
-                      </p>
+                      <div className="rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)] space-y-0.5">
+                        <div className="font-semibold text-[var(--text-muted)]">指示・メモ</div>
+                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
+                          {[row.instruction, row.free_text].filter(Boolean).join('\n')}
+                        </p>
+                      </div>
                     )}
 
                     <>

@@ -2242,6 +2242,166 @@ test.describe('AQUVIA 総合品質・デザイン監査 E2E', () => {
 
     await assertCleanRuntime(consoleErrors, pageErrors, context);
   });
+
+  test('22. メニュー入力改善統合（サークル変換・複数行改行・全体表示・強度別過去項目参照と個別再利用・ホーム整理・iPhone/iPadレイアウト）', async ({
+    browser,
+  }) => {
+    const mock = new MockSupabaseServer({
+      athleteDisplayName: '田中 太郎',
+      coachDisplayName: '佐藤 コーチ',
+    });
+    const { context, page, consoleErrors, pageErrors } = await createMobilePage(browser, mock);
+
+    // 1. コーチが参照元となる過去メニュー（EN2 と A1 の2項目）を作成・保存
+    await page.goto('/');
+    await signInOnLoginScreen(page, 'coach', MOCK_COACH_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('link', { name: '新しいメニューを作成' }).click();
+    await page.locator('#menu-title').fill('参照元 ミックスメニュー');
+    await page.locator('select[id$="-intensity"]').first().selectOption('EN2');
+    await page.locator('input[id$="-distance"]').first().fill('50');
+    await page.locator('input[id$="-reps"]').first().fill('8');
+    await page.locator('input[id$="-circle"]').first().fill('230');
+    await page.locator('input[id$="-circle"]').first().blur();
+    await expect(page.locator('input[id$="-circle"]').first()).toHaveValue('2:30');
+    await page.locator('textarea[id$="-instruction"]').first().fill('EN2後半耐える\nペース維持');
+
+    await page.getByRole('button', { name: 'メニュー行を追加' }).click();
+    await page.locator('select[id$="-intensity"]').nth(1).selectOption('A1');
+    await page.locator('input[id$="-circle"]').nth(1).fill('30');
+    await page.locator('input[id$="-circle"]').nth(1).blur();
+    await expect(page.locator('input[id$="-circle"]').nth(1)).toHaveValue('0:30');
+    await page.locator('textarea[id$="-instruction"]').nth(1).fill('A1リカバリー');
+
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByRole('heading', { name: '参照元 ミックスメニュー' })).toBeVisible();
+
+    // 2. コーチ側ホーム画面の整理確認（不要な「今日の練習」「直近7日の練習」が表示されないこと）
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await expect(page.getByText('今日の練習')).toHaveCount(0);
+    await expect(page.getByText('直近7日の練習')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /直近7日の総距離/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /共有中 \/ 未コメント/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /次の大会まで/ })).toBeVisible();
+    await auditScreen(page, '22_CoachHome_Decluttered', '22-coach-home-decluttered.png');
+
+    // 3. 新規メニュー作成でサークル変換・Enter改行・強度別参照・個別項目再利用・全体表示を検証
+    await page.getByRole('link', { name: 'メニュー管理' }).click();
+    await page.getByRole('link', { name: '新規作成' }).click();
+    await page.locator('#menu-title').fill('総合改善確認メニュー');
+
+    // サークル短縮入力: 145 -> 1:45
+    const firstCircle = page.locator('input[id$="-circle"]').first();
+    await firstCircle.fill('145');
+    await expect(page.getByText('→ 1:45')).toBeVisible();
+    await firstCircle.blur();
+    await expect(firstCircle).toHaveValue('1:45');
+
+    // Enterキーで改行され、フォーム送信されないこと
+    const firstInst = page.locator('textarea[id$="-instruction"]').first();
+    await firstInst.click();
+    await firstInst.type('1行目フォーム意識');
+    await firstInst.press('Enter');
+    await firstInst.type('2行目ラスト25mダッシュ');
+    await expect(page).toHaveURL(/#\/menus\/new/);
+    await expect(firstInst).toHaveValue('1行目フォーム意識\n2行目ラスト25mダッシュ');
+
+    const firstMemo = page.locator('textarea[id$="-free-text"]').first();
+    await firstMemo.click();
+    await firstMemo.type('パドル可');
+    await firstMemo.press('Enter');
+    await firstMemo.type('水分補給');
+    await expect(firstMemo).toHaveValue('パドル可\n水分補給');
+
+    // 強度「EN2」を選択すると、過去のEN2項目が参考表示される（参照のみ→閉じる）
+    await page.locator('select[id$="-intensity"]').first().selectOption('EN2');
+    await expect(page.getByText('過去の「EN2」練習項目（参考・選択追加可）')).toBeVisible();
+    await expect(page.getByText(/EN2後半耐える/).first()).toBeVisible();
+    await expect(page.getByText('A1リカバリー')).toHaveCount(0);
+    await page.getByRole('button', { name: '閉じる', exact: true }).click();
+    await expect(page.getByText('過去の「EN2」練習項目（参考・選択追加可）')).toHaveCount(0);
+    await expect(page.locator('textarea[id$="-instruction"]')).toHaveCount(1);
+
+    // 過去メニューを参考パネルを開き、EN2で絞り込んで該当1項目だけを個別再利用
+    await page.getByRole('button', { name: /過去メニューを参考/ }).click();
+    await expect(page.getByText('過去メニューの参照（読み取り専用）')).toBeVisible();
+    await page.getByRole('button', { name: /^EN2 \(/ }).click();
+    await expect(page.getByText(/EN2後半耐える/).first()).toBeVisible();
+    await expect(page.getByText('A1リカバリー')).toHaveCount(0);
+    await page.getByRole('button', { name: 'この項目を追加' }).first().click();
+    await expect(page.getByText(/を現在のメニューに追加しました/)).toBeVisible();
+
+    // メニュー別表示タブでも項目単位の追加導線があることを確認して閉じる
+    await page.getByRole('tab', { name: /メニュー別に見る/ }).click();
+    await expect(page.getByRole('button', { name: /この項目を追加/ }).first()).toBeVisible();
+    await page.getByRole('button', { name: '過去メニュー参考を閉じる' }).click();
+
+    // 追加されたのはEN2項目のみ（A1リカバリーは含まれない）
+    await expect(page.locator('textarea[id$="-instruction"]')).toHaveCount(2);
+    await expect(page.locator('textarea[id$="-instruction"]').nth(1)).toHaveValue(
+      'EN2後半耐える\nペース維持'
+    );
+
+    // 全体表示タブで作成中メニューの流れを俯瞰確認（追加された項目も含む）
+    await page.getByRole('tab', { name: '全体表示' }).click();
+    await expect(page.getByText('メニュー全体表示（作成中の流れ）')).toBeVisible();
+    await expect(page.getByText('2ブロック').first()).toBeVisible();
+    await expect(page.getByText('1行目フォーム意識').first()).toBeVisible();
+    await expect(page.getByText('EN2後半耐える').first()).toBeVisible();
+    await auditScreen(page, '22_MenuEditor_Overview_Mobile', '22-menu-editor-overview-mobile.png');
+    await page.getByRole('tab', { name: '編集' }).click();
+
+    // 再利用した2行目を独立編集（230 -> 2:40）して保存
+    const secondCircle = page.locator('input[id$="-circle"]').nth(1);
+    await secondCircle.fill('240');
+    await secondCircle.blur();
+    await expect(secondCircle).toHaveValue('2:40');
+    await page.getByRole('button', { name: 'メニューを保存' }).click();
+    await expect(page.getByRole('heading', { name: '総合改善確認メニュー' })).toBeVisible();
+
+    // 4. 保存後の詳細画面で改行保持＆全体表示切替（コーチ側）
+    await page.getByRole('button', { name: '続きを読む' }).first().click();
+    await expect(page.getByText(/1行目フォーム意識/).first()).toBeVisible();
+    await expect(page.getByText(/2行目ラスト25mダッシュ/).first()).toBeVisible();
+    await page.getByRole('tab', { name: '全体表示' }).click();
+    await expect(page.getByText('2ブロック').first()).toBeVisible();
+    await page.getByRole('tab', { name: '詳細表示' }).click();
+
+    // iPad (768x1024) でも横はみ出し・タップ領域チェック
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await auditScreen(page, '22_MenuDetail_iPad', '22-menu-detail-ipad.png');
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // 5. 選手側ログイン：ホーム整理確認・ワンタップ記録開始導線・メニュー全体表示・指示改行確認
+    await page.locator('header button').filter({ hasText: '佐藤 コーチ' }).click();
+    await signInOnLoginScreen(page, 'athlete', MOCK_ATHLETE_EMAIL, MOCK_PASSWORD);
+    await page.getByRole('button', { name: '同期を実行' }).click();
+    await page.getByRole('navigation', { name: 'モバイルナビゲーション' }).getByText('ホーム').click();
+    await expect(page.getByText('今日の練習')).toHaveCount(0);
+    await expect(page.getByText('直近7日の練習')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: '練習を記録する' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '記録する', exact: true }).first()).toBeVisible();
+    await auditScreen(page, '22_AthleteHome_Decluttered', '22-athlete-home-decluttered.png');
+
+    // 選手側メニュー詳細で全体表示を確認
+    await page.getByRole('link', { name: '総合改善確認メニュー' }).first().click();
+    await page.getByRole('tab', { name: '全体表示' }).click();
+    await expect(page.getByText('1行目フォーム意識').first()).toBeVisible();
+    await page.getByRole('tab', { name: '詳細表示' }).click();
+
+    // 記録開始して指示の改行保持を確認し保存
+    await page.getByRole('link', { name: 'このメニューで記録開始' }).click();
+    await page.locator('label[for$="-toggle"]').first().click();
+    await expect(page.getByText(/1行目フォーム意識/)).toBeVisible();
+    await page.getByRole('button', { name: '練習記録を保存する' }).click();
+    await expect(page).toHaveURL(/#\/logs\/day\//);
+
+    // 過去メニューが改変されていないことも確認
+    const origVersion = mock.state.menu_versions.find((v) => v.title === '参照元 ミックスメニュー');
+    expect(origVersion?.content.rows).toHaveLength(2);
+    expect(origVersion?.content.rows[0]?.circle).toBe('2:30');
+
+    await assertCleanRuntime(consoleErrors, pageErrors, context);
+  });
 });
 
 

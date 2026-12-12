@@ -222,19 +222,37 @@ export function formatDistanceM(distanceM: number): string {
 export function formatCircleInput(input: string): string {
   const trimmed = input.trim();
   if (!trimmed) return '';
-  if (trimmed.includes(':')) return trimmed;
-  const halfWidthDigits = trimmed.replace(/[０-９]/g, (ch) =>
-    String.fromCharCode(ch.charCodeAt(0) - 0xfee0)
-  );
-  if (!/^\d+$/.test(halfWidthDigits)) return trimmed;
-  if (halfWidthDigits.length >= 3) {
-    const rawMins = Number(halfWidthDigits.slice(0, -2));
-    const rawSecs = Number(halfWidthDigits.slice(-2));
+
+  const normalized = trimmed
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/：/g, ':');
+
+  if (normalized.includes(':')) {
+    const colonMatch = normalized.match(/^(\d{1,4}):(\d{1,2})$/);
+    if (!colonMatch) return trimmed;
+    const rawMins = Number(colonMatch[1]);
+    const rawSecs = Number(colonMatch[2]);
+    if (!Number.isSafeInteger(rawMins) || !Number.isSafeInteger(rawSecs)) {
+      return trimmed;
+    }
     const totalMins = rawMins + Math.floor(rawSecs / 60);
     const remSecs = rawSecs % 60;
     return `${totalMins}:${String(remSecs).padStart(2, '0')}`;
   }
-  const totalSecs = Number(halfWidthDigits);
+
+  if (!/^\d+$/.test(normalized) || normalized.length > 6) {
+    return trimmed;
+  }
+
+  if (normalized.length >= 3) {
+    const rawMins = Number(normalized.slice(0, -2));
+    const rawSecs = Number(normalized.slice(-2));
+    const totalMins = rawMins + Math.floor(rawSecs / 60);
+    const remSecs = rawSecs % 60;
+    return `${totalMins}:${String(remSecs).padStart(2, '0')}`;
+  }
+
+  const totalSecs = Number(normalized);
   const mins = Math.floor(totalSecs / 60);
   const secs = totalSecs % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
