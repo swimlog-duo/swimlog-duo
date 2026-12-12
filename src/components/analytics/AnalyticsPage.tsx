@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Award, BarChart3, Calendar, Flame, TrendingUp } from 'lucide-react';
 import { useSwimData } from '../../hooks/useSwimData';
-import { INTENSITY_LEVELS, STROKE_TYPES } from '../../types/database';
+import { STROKE_TYPES } from '../../types/database';
 import {
   getCompetitionScheduleStatus,
   getTodayJst,
 } from '../../utils/dateJst';
 import {
-  calculateMenuMetrics,
   formatDistanceM,
   formatTimeMs,
 } from '../../utils/swimCalculations';
@@ -61,11 +60,12 @@ export const AnalyticsPage: React.FC = () => {
       computeAnalyticsPeriodBuckets(
         activeDays,
         activeEntries,
+        dataset.set_results,
         versionById,
         timeRange,
         today
       ),
-    [activeDays, activeEntries, versionById, timeRange, today]
+    [activeDays, activeEntries, dataset.set_results, versionById, timeRange, today]
   );
 
   const maxBucketDistanceM = useMemo(
@@ -73,47 +73,15 @@ export const AnalyticsPage: React.FC = () => {
     [periodBuckets]
   );
 
-  const intensityList = useMemo(() => {
-    let totalDist = 0;
-    const intensityTotals = new Map<string, number>();
-
-    const filteredDayIds = new Set(
-      activeDays
-        .filter((d) => {
-          const refTime = new Date(today).getTime();
-          const dTime = new Date(d.practice_date).getTime();
-          const diffDays = (refTime - dTime) / 86400000;
-          if (timeRange === 'week') return diffDays >= 0 && diffDays <= 7;
-          if (timeRange === 'month') return diffDays >= 0 && diffDays <= 30;
-          if (timeRange === 'year') return diffDays >= 0 && diffDays <= 365;
-          return true;
-        })
-        .map((d) => d.id)
-    );
-
-    for (const entry of activeEntries) {
-      if (!filteredDayIds.has(entry.day_id)) continue;
-      const ver = versionById.get(entry.menu_version_id);
-      if (!ver) continue;
-      const m = calculateMenuMetrics(ver.content?.rows ?? []);
-      totalDist += m.totalDistanceM;
-      for (const b of m.byIntensity) {
-        intensityTotals.set(
-          b.intensity,
-          (intensityTotals.get(b.intensity) ?? 0) + b.distance_m
-        );
-      }
-    }
-
-    return INTENSITY_LEVELS.map((lvl) => {
-      const dist = intensityTotals.get(lvl) ?? 0;
-      return {
-        intensity: lvl,
-        distance_m: dist,
-        pct: totalDist > 0 ? Math.round((dist / totalDist) * 1000) / 10 : 0,
-      };
-    }).filter((x) => x.distance_m > 0);
-  }, [activeDays, activeEntries, versionById, timeRange, today]);
+  const intensityList = useMemo(
+    () =>
+      summary.intensityBreakdown.map((x) => ({
+        intensity: x.intensity,
+        distance_m: x.distanceM,
+        pct: x.pct,
+      })),
+    [summary.intensityBreakdown]
+  );
 
   const strokeTimeTrend = useMemo(() => {
     const entryById = new Map(activeEntries.map((e) => [e.id, e]));

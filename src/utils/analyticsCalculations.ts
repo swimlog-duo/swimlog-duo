@@ -1,5 +1,6 @@
 import type { PracticeDayRow, PracticeEntryRow, MenuItemRow, SetResultRow } from '../types/database';
-import { STROKE_TYPES } from '../types/database';
+import { INTENSITY_LEVELS, STROKE_TYPES } from '../types/database';
+import { parseSetResultBreakdown } from './swimCalculations';
 
 export interface AnalyticsFilterRange {
   range: 'week' | 'month' | 'year' | 'all';
@@ -11,6 +12,12 @@ export interface StrokeAggregateSummary {
   distanceM: number;
   repsCount: number;
   setsCount: number;
+}
+
+export interface IntensityAggregateSummary {
+  intensity: string;
+  distanceM: number;
+  pct: number;
 }
 
 export interface TimeTrendPoint {
@@ -37,8 +44,75 @@ export interface AnalyticsSummaryResult {
   currentStreakDays: number;
   maxStreakDays: number;
   strokeBreakdown: StrokeAggregateSummary[];
+  intensityBreakdown: IntensityAggregateSummary[];
   timeTrends: TimeTrendPoint[];
   personalBests: PersonalBestRecord[];
+}
+
+export interface AnalyticsEntryActualBreakdown {
+  totalActualDistanceM: number;
+  byStroke: Map<string, { distanceM: number; repsCount: number; setsCount: number }>;
+  byIntensity: Map<string, number>;
+}
+
+/**
+ * Safely computes actual conducted distance, stroke breakdown, and intensity breakdown
+ * for a single practice entry from its recorded `set_results`.
+ *
+ * - Never auto-fills unrecorded planned reps or sets.
+ * - Counts unmeasured conducted reps (`time_ms: null`).
+ * - Includes extra reps/sets and additional `set_results` rows not listed in the menu.
+ * - For legacy records (`isLegacy`) or unset `actual_dist_m`, uses `plannedRow.distance_m`
+ *   strictly for the explicitly recorded split units.
+ */
+export function computeAnalyticsEntryActualMetrics(
+  rows: MenuItemRow[],
+  entrySetResults: SetResultRow[]
+): AnalyticsEntryActualBreakdown {
+  const executableRows = rows.filter((r) => !r.is_group_header);
+  const rowById = new Map(executableRows.map((r) => [r.id, r]));
+
+  const byStroke = new Map<string, { distanceM: number; repsCount: number; setsCount: number }>();
+  const byIntensity = new Map<string, number>();
+  let totalActualDistanceM = 0;
+
+  for (const sr of entrySetResults) {
+    if (sr.is_deleted) continue;
+    const row = rowById.get(sr.row_id);
+    const plannedRow = row ?? { distance_m: 0, reps: 0, sets: 0 };
+    const breakdown = parseSetResultBreakdown(sr, plannedRow);
+
+    const rowDist = breakdown.actualTotalDistanceM;
+    const rowReps = breakdown.actualRepsCount;
+    const rowSets = breakdown.actualSetsCount;
+
+    if (rowDist <= 0 && rowReps <= 0 && rowSets <= 0) {
+      continue;
+    }
+
+    totalActualDistanceM += rowDist;
+
+    const stroke =
+      row && STROKE_TYPES.includes(row.stroke as (typeof STROKE_TYPES)[number])
+        ? row.stroke
+        : 'Fr';
+    const curStroke = byStroke.get(stroke) ?? { distanceM: 0, repsCount: 0, setsCount: 0 };
+    curStroke.distanceM += rowDist;
+    curStroke.repsCount += rowReps;
+    curStroke.setsCount += rowSets;
+    byStroke.set(stroke, curStroke);
+
+    if (rowDist > 0 && row) {
+      const intensityKey = (row.intensity || 'A1').trim() || 'A1';
+      byIntensity.set(intensityKey, (byIntensity.get(intensityKey) ?? 0) + rowDist);
+    }
+  }
+
+  return {
+    totalActualDistanceM,
+    byStroke,
+    byIntensity,
+  };
 }
 
 function parseDateToTime(dateStr: string): number {
@@ -54,15 +128,25 @@ export function computeAnalyticsSummary(
   menuVersionsMap: Map<string, { content?: { rows?: MenuItemRow[] } }>,
   filter: AnalyticsFilterRange
 ): AnalyticsSummaryResult {
-  const dayById = new Map(activeDays.map((d) => [d.id, d]));
-  const entryById = new Map(activeEntries.map((e) => [e.id, e]));
+  const validDays = activeDays.filter((d) => !d.is_deleted);
+  const validEntries = activeEntries.filter((e) => !e.is_deleted);
+  const validSetResults = setResults.filter((sr) => !sr.is_deleted);
+
+  const dayById = new Map(validDays.map((d) => [d.id, d]));
+  const entryById = new Map(validEntries.map((e) => [e.id, e]));
+  const setsByEntryId = new Map<string, SetResultRow[]>();
+  for (const sr of validSetResults) {
+    const list = setsByEntryId.get(sr.entry_id) ?? [];
+    list.push(sr);
+    setsByEntryId.set(sr.entry_id, list);
+  }
 
   // Reference date in ms
   const refDateStr = filter.referenceDate || new Date().toISOString().slice(0, 10);
   const refTime = parseDateToTime(refDateStr);
   const dayMs = 86400000;
 
-  const filteredDays = activeDays.filter((d) => {
+  const filteredDays = validDays.filter((d) => {
     if (filter.range === 'all') return true;
     const dTime = parseDateToTime(d.practice_date);
     const diffDays = (refTime - dTime) / dayMs;
@@ -73,7 +157,7 @@ export function computeAnalyticsSummary(
   });
 
   const filteredDayIds = new Set(filteredDays.map((d) => d.id));
-  const filteredEntries = activeEntries.filter((e) => filteredDayIds.has(e.day_id));
+  const filteredEntries = validEntries.filter((e) => filteredDayIds.has(e.day_id));
 
   let totalDistanceM = 0;
   let totalDurationMs = 0;
@@ -81,25 +165,27 @@ export function computeAnalyticsSummary(
   for (const st of STROKE_TYPES) {
     strokeMap.set(st, { distanceM: 0, repsCount: 0, setsCount: 0 });
   }
+  const intensityMap = new Map<string, number>();
 
   for (const entry of filteredEntries) {
     totalDurationMs += entry.total_time_ms ?? 0;
     const ver = menuVersionsMap.get(entry.menu_version_id);
     const rows = ver?.content?.rows ?? [];
-    for (const r of rows) {
-      if (r.is_group_header) continue;
-      const dist = Math.max(0, r.distance_m || 0);
-      const reps = Math.max(0, r.reps || 0);
-      const sets = Math.max(0, r.sets || 0);
-      const rowDist = dist * reps * sets;
-      totalDistanceM += rowDist;
+    const entrySets = setsByEntryId.get(entry.id) ?? [];
+    const actual = computeAnalyticsEntryActualMetrics(rows, entrySets);
 
-      const stroke = STROKE_TYPES.includes(r.stroke as any) ? r.stroke : 'Fr';
+    totalDistanceM += actual.totalActualDistanceM;
+
+    for (const [stroke, val] of actual.byStroke.entries()) {
       const cur = strokeMap.get(stroke) ?? { distanceM: 0, repsCount: 0, setsCount: 0 };
-      cur.distanceM += rowDist;
-      cur.repsCount += reps * sets;
-      cur.setsCount += sets;
+      cur.distanceM += val.distanceM;
+      cur.repsCount += val.repsCount;
+      cur.setsCount += val.setsCount;
       strokeMap.set(stroke, cur);
+    }
+
+    for (const [intensity, dist] of actual.byIntensity.entries()) {
+      intensityMap.set(intensity, (intensityMap.get(intensity) ?? 0) + dist);
     }
   }
 
@@ -108,11 +194,28 @@ export function computeAnalyticsSummary(
     ...(strokeMap.get(st) ?? { distanceM: 0, repsCount: 0, setsCount: 0 }),
   })).filter((x) => x.distanceM > 0);
 
+  const orderedIntensityKeys: string[] = [...INTENSITY_LEVELS];
+  for (const k of intensityMap.keys()) {
+    if (!orderedIntensityKeys.includes(k)) {
+      orderedIntensityKeys.push(k);
+    }
+  }
+  const intensityBreakdown: IntensityAggregateSummary[] = orderedIntensityKeys
+    .map((intensity) => {
+      const distanceM = intensityMap.get(intensity) ?? 0;
+      return {
+        intensity,
+        distanceM,
+        pct: totalDistanceM > 0 ? Math.round((distanceM / totalDistanceM) * 1000) / 10 : 0,
+      };
+    })
+    .filter((x) => x.distanceM > 0);
+
   // Time trends & personal bests (excluding null/unmeasured times)
   const timeTrends: TimeTrendPoint[] = [];
   const pbMap = new Map<string, PersonalBestRecord>();
 
-  for (const sr of setResults) {
+  for (const sr of validSetResults) {
     if (sr.is_deleted || sr.time_ms == null || sr.time_ms <= 0) continue;
     const entry = entryById.get(sr.entry_id);
     if (!entry || !filteredDayIds.has(entry.day_id)) continue;
@@ -149,7 +252,7 @@ export function computeAnalyticsSummary(
   const personalBests = Array.from(pbMap.values()).sort((a, b) => a.distanceM - b.distanceM);
 
   // Continuity streak calculation
-  const sortedActiveDays = [...activeDays]
+  const sortedActiveDays = [...validDays]
     .map((d) => d.practice_date)
     .sort()
     .reverse(); // desc
@@ -210,6 +313,7 @@ export function computeAnalyticsSummary(
     currentStreakDays,
     maxStreakDays,
     strokeBreakdown,
+    intensityBreakdown,
     timeTrends,
     personalBests,
   };
@@ -244,6 +348,7 @@ function formatShortMonthDay(dateStr: string): string {
 export function computeAnalyticsPeriodBuckets(
   activeDays: PracticeDayRow[],
   activeEntries: PracticeEntryRow[],
+  setResults: SetResultRow[],
   menuVersionsMap: Map<string, { content?: { rows?: MenuItemRow[] } }>,
   range: 'week' | 'month' | 'year',
   referenceDate?: string
@@ -251,6 +356,14 @@ export function computeAnalyticsPeriodBuckets(
   const refDate = referenceDate || new Date().toISOString().slice(0, 10);
   const validDays = activeDays.filter((d) => !d.is_deleted);
   const validEntries = activeEntries.filter((e) => !e.is_deleted);
+  const validSetResults = setResults.filter((sr) => !sr.is_deleted);
+
+  const setsByEntryId = new Map<string, SetResultRow[]>();
+  for (const sr of validSetResults) {
+    const list = setsByEntryId.get(sr.entry_id) ?? [];
+    list.push(sr);
+    setsByEntryId.set(sr.entry_id, list);
+  }
 
   const dayDateById = new Map(validDays.map((d) => [d.id, d.practice_date]));
   const distanceByDate = new Map<string, number>();
@@ -260,15 +373,9 @@ export function computeAnalyticsPeriodBuckets(
     if (!dateStr) continue;
     const ver = menuVersionsMap.get(entry.menu_version_id);
     const rows = ver?.content?.rows ?? [];
-    let entryDist = 0;
-    for (const r of rows) {
-      if (r.is_group_header) continue;
-      const dist = Math.max(0, r.distance_m || 0);
-      const reps = Math.max(0, r.reps || 0);
-      const sets = Math.max(0, r.sets || 0);
-      entryDist += dist * reps * sets;
-    }
-    distanceByDate.set(dateStr, (distanceByDate.get(dateStr) ?? 0) + entryDist);
+    const entrySets = setsByEntryId.get(entry.id) ?? [];
+    const actual = computeAnalyticsEntryActualMetrics(rows, entrySets);
+    distanceByDate.set(dateStr, (distanceByDate.get(dateStr) ?? 0) + actual.totalActualDistanceM);
   }
 
   if (range === 'week') {
